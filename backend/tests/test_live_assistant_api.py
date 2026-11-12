@@ -48,3 +48,90 @@ def test_case_question_passes_only_deidentified_aggregate_to_responder(monkeypat
         return {'draft':None,'message':'aggregate'}
     monkeypatch.setattr(module,'respond_context',respond)
     assert TestClient(module.app).post('/api/assistant/live-chat',json={'message':'相似案例有幾筆','side':'SELL'}).json()['draft'] is None
+
+
+# 2026-11-12: every market question gets cases and advice; a sentence's own side
+# and levels drive a read-only analysis plan (never the order ticket).
+import pytest
+
+
+class _Stop(Exception):
+    pass
+
+
+def _capture(monkeypatch, bid='3920.00', ask='3920.20'):
+    seen = {}
+    snapshot = dict(connection_status='CONNECTED', symbol=dict(lot_size_cents=10000, min_volume_cents=100),
+                    quote=dict(status='CURRENT', bid=bid, ask=ask, age_seconds=0,
+                               source_time_utc=datetime.now(timezone.utc).isoformat()))
+    monkeypatch.setattr(module.demo_market_stream, 'query_snapshot', lambda: snapshot)
+    monkeypatch.setattr(module, 'build_live_context', lambda s, now=None, **k: {'status': 'CURRENT'})
+    monkeypatch.setattr(module, 'profile_from_live_dual_snapshot', lambda s: {})
+    monkeypatch.setattr(module, 'signal_for_query', lambda q: {'side': 'SELL'})
+    def retrieval(snap, side):
+        seen['retrieval_side'] = side
+        return {'cases': []}, {}
+    monkeypatch.setattr(module, '_live_retrieval', retrieval)
+    def advice(snap, query, side, draft, now):
+        seen.update(advice_side=side, advice_draft=draft)
+        return {'action': 'WAIT'}
+    monkeypatch.setattr(module, '_frozen_trade_advice', advice)
+    def prepare(snap, side, retrieval, query, **kw):
+        seen.update(side=side, draft=kw['draft'], advice=kw['advice'])
+        raise _Stop()
+    monkeypatch.setattr(module, 'prepare_analysis', prepare)
+    return seen
+
+
+def _ask(body):
+    with pytest.raises(_Stop):
+        TestClient(module.app).post('/api/assistant/live-chat', json=body)
+
+
+def test_which_side_question_without_side_compares_with_cases_and_advice(monkeypatch):
+    seen = _capture(monkeypatch)
+    _ask({'message': '現在該做多還是做空？'})
+    assert seen['advice_side'] is None and seen['retrieval_side'] == 'SELL'
+    assert seen['advice'] == {'action': 'WAIT'} and seen['draft'] is None
+
+
+def test_trader_levels_become_a_labeled_analysis_plan(monkeypatch):
+    seen = _capture(monkeypatch)
+    _ask({'message': '3930空，停損3945', 'draft': {'side': 'BUY', 'sl': '3800', 'lot': '0.5'}})
+    plan = seen['draft']
+    assert seen['retrieval_side'] == 'SELL' and seen['advice_side'] == 'SELL'
+    assert plan['plan_source'] == 'MESSAGE' and plan['side'] == 'SELL'
+    assert (plan['order_type'], plan['limit_price'], plan['sl'], plan['lot']) == ('LIMIT', '3930', '3945', '0.01')
+    assert any('最小手數' in n for n in plan['plan_notes'])
+
+
+def test_crossed_entry_is_analysed_as_a_breakdown_without_touching_the_ticket(monkeypatch):
+    seen = _capture(monkeypatch, bid='3940.00', ask='3940.20')
+    _ask({'message': '3930空，停損3945', 'side': 'SELL'})
+    assert seen['draft']['order_type'] == 'STOP' and seen['advice_draft']['order_type'] == 'LIMIT'
+
+
+def test_follow_up_with_known_side_gets_side_advice_and_no_invented_plan(monkeypatch):
+    seen = _capture(monkeypatch)
+    _ask({'message': '那風險呢？', 'side': 'BUY', 'draft': {'side': 'BUY', 'lot': '0.1'}})
+    assert seen['advice_side'] == 'BUY' and seen['retrieval_side'] == 'BUY'
+    assert 'plan_source' not in seen['draft']
+
+
+def test_advice_costs_fall_back_to_the_current_spread_and_say_so(monkeypatch):
+    for scenario in ('BASELINE', 'STRESS'):
+        for kind in ('SPREAD', 'COMMISSION', 'SLIPPAGE'):
+            monkeypatch.delenv(f'GOLD_ADVICE_{scenario}_{kind}_USD_PER_OZ', raising=False)
+    costs = module._advice_costs(dict(quote=dict(bid='3920.00', ask='3920.17')))
+    assert costs == dict(baseline_usd_per_oz='0.17', stress_usd_per_oz='0.44', source='QUOTE_SPREAD')
+    assert module._advice_costs({}) is None
+    assert module._advice_costs(dict(quote=dict(bid='3920.2', ask='3920.0'))) is None
+
+
+def test_configured_advice_costs_take_precedence(monkeypatch):
+    for scenario, spread in (('BASELINE', '0.2'), ('STRESS', '0.5')):
+        monkeypatch.setenv(f'GOLD_ADVICE_{scenario}_SPREAD_USD_PER_OZ', spread)
+        monkeypatch.setenv(f'GOLD_ADVICE_{scenario}_COMMISSION_USD_PER_OZ', '0.05')
+        monkeypatch.setenv(f'GOLD_ADVICE_{scenario}_SLIPPAGE_USD_PER_OZ', '0')
+    costs = module._advice_costs(dict(quote=dict(bid='3920.00', ask='3920.17')))
+    assert costs == dict(baseline_usd_per_oz='0.25', stress_usd_per_oz='0.55', source='CONFIGURED')

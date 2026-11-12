@@ -1,3 +1,13 @@
+## 2026-11-12 — 交易員問法、點位分析、AI 穩定度與相似案例定義（Claude Code）
+
+- 問法：`backend/conversation_intent.py` 認得「3930空／空3930／接多／追空／放空／long／short／3955停損／3940進」；「多還是空」回 `focus=COMPARE`；區間、點數、否定字眼在問句中改為討論、只有在建立／修改委託時才要求澄清。只有方向＋點位、沒有手數或單型時為討論，點位只放 proposal。
+- 分析：`backend/app.py` 的 live-chat 省略 side 時預設 COMPARE，有 side 時預設 SIDE；問句方向優先。問句自帶點位時另建只用於本次分析的計畫副本（`plan_source=MESSAGE`），未給單型依報價判斷掛單或觸價進場（`scenario_risk.py` 內部 STOP，只用於試算），未給手數用券商最小手數並揭露；委託表單不變。前端 `ConversationWorkspace.tsx` 一律 `include_cases:true`、COMPARE 問句不帶 side；`macroEventModel.ts` 不再把「停損設20點可以嗎」導去知識頁。
+- 建議：`_advice_costs` 未設定時以同快照點差估算（較高＝2×點差＋0.10），`trade_advice.costs.source` 標示；`TradeAdviceCard` 顯示「點差估算」。
+- AI 穩定：Codex 忽略 CLI 設定提示類 error item；兩個模型都會排隊（`GOLD_LLM_QUEUE_SECONDS`，預設 60）、被拒時帶原因重試一次；接受夾帶短句的單一 JSON；交易員問句內的價位可引用；指標或 token 引錯事實時改為補上已提供的事實；同句否定的免責語不算宣稱勝率；`scrub` 不再把小數遮成「[已遮罩識別數字]」；tick 量比四捨五入；建議限制改用對交易員說的白話。提示詞改為結論先講、最多 3 段約 150–400 字。回覆保存 `attempts`、`section_rejections` 以追蹤穩定度。
+- 相似案例：沒有通過時另列最接近 3 筆（`near_cases`、fact `history.near`），不列入統計與建議；畫面統一「相似案例 N 組」「多空試算 N 組」。新增 `docs/similarity_definition_20261112.md`、`docs/rq_improvement_checklist_20261112.md`（已加入公開白名單），`API_CONTRACT.md` 補 11/12 段。
+- 驗證：9 題交易員問法實測，Claude Code 9/9 可用（7 完全通過）、Codex 9/9 完全通過；前端 `npm test` 241 passed、`npm run build` 與 `npm run build:pages` 成功；後端 `pytest -q backend/tests` 1073 passed；`git diff --check` 通過。舊測試 `test_invented_scenario_number_is_rejected_without_provider_retry` 依核准規格改為「帶原因重試一次後改用程式版」。
+- 待辦：Claude 回答仍約 500–650 字；一小時判讀標籤仍寫「短線偏空」；RQ3 一週實驗頁待網站優化後再做。尚未推送。
+
 ## 2026-11-11 — 提醒環境隔離與案例資料安裝說明
 
 - 修改 `frontend/src/ReminderNotifications.tsx` 與對應測試：只輪詢目前選取的 DEMO 或 LIVE 提醒，通知明標環境，避免在 LIVE 畫面收到未標示來源的 DEMO 提醒。

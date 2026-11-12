@@ -1,7 +1,7 @@
 """Official local Codex bridge; auth stays in Codex, prompts travel over stdin."""
 import json,os,re,shutil,subprocess,tempfile,threading,time,queue
 from pathlib import Path
-from .claude_code import environment as base_environment,terminate,process_options as base_options
+from .claude_code import environment as base_environment,terminate,process_options as base_options,json_object_text,acquire_slot
 
 SLOT=threading.Lock();_LOCK=threading.Lock();_cache=None
 SAFE_FEATURES=('shell_tool','unified_exec','hooks','plugins','apps','view_image','multi_agent','multi_agent_v2','code_mode','code_mode_host','workspace_dependencies','skill_search','sleep_tool','goals')
@@ -104,12 +104,14 @@ def parse_output(output,json_output):
    row=json.loads(line)
    if row.get('type') in ('turn.failed','error'):return 'provider_error',None
    item=row.get('item',{});kind=item.get('type')
-   if kind and kind not in ('agent_message','reasoning'):return 'tool_use_rejected',None
+   # Newer CLIs report config notices (e.g. disabled Code Mode) as error items;
+   # a failed turn still fails below. Any other non-text item is a tool attempt.
+   if kind and kind not in ('agent_message','reasoning','error'):return 'tool_use_rejected',None
    if row.get('type')=='item.completed' and kind=='agent_message':answer.append(item['text'])
    finished|=row.get('type')=='turn.completed'
   if not finished or len(answer)!=1 or not answer[0].strip():return 'invalid_response',None
   text=answer[0].strip()
-  if json_output and not isinstance(json.loads(text),dict):return 'invalid_response',None
+  if json_output:text=json_object_text(text)
   return 'ok',text
  except (ValueError,KeyError,TypeError,AttributeError):return 'invalid_response',None
 
@@ -120,7 +122,7 @@ def complete(system,prompt,*,json_output=False,model=None,effort=None):
  selected=next((m for m in info.get('models',[]) if m['id']==model),None)
  if not selected or effort not in selected['efforts']:return dict(result,status='invalid_configuration')
  if len(prompt)>180_000 or len(system)>30_000:return dict(result,status='invalid_configuration')
- if not SLOT.acquire(blocking=False):return dict(result,status='busy')
+ if not acquire_slot(SLOT):return dict(result,status='busy')
  try:
   try:timeout=float(os.getenv('GOLD_CODEX_TIMEOUT_SECONDS','120'))
   except ValueError:return dict(result,status='invalid_configuration')

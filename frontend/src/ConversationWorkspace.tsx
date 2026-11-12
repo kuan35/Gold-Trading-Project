@@ -30,7 +30,7 @@ import {buildDialogueMemory} from './dialogueMemory';
 import {adviceMode,adviceSide,riskBudgetFields,type AdviceMode,type RiskBudget} from './tradeAdvice';
 type TicketOrigin='inline'|'side';
 const cancelledDraftAnalysis={agentPending:false,noteImportant:true,note:'這次助手分析已取消。請用目前欄位重新檢查委託。'};
-type Interpretation={intent:string;analysis_side:Side|null;patch:InputPatch;proposal:InputPatch;message:string;missing_fields:string[];input_revision:number};
+type Interpretation={intent:string;analysis_side:Side|null;patch:InputPatch;proposal:InputPatch;message:string;missing_fields:string[];input_revision:number;focus?:'COMPARE'|null};
 type Turn={id:number;question:string;at?:string;note?:string;noteImportant?:boolean;agentPending?:boolean;reply?:MarketReply;proposal?:InputPatch;proposalRevision?:number;error?:string;record?:ArchiveTurn};
 type TurnActions={chart:(reply:MarketReply,mode:'analysis'|'cases',period?:'5m'|'15m'|'1h',selection?:ComparisonSelection)=>void;apply:(turn:Turn)=>void};
 const TurnContent=memo(function TurnContent({turn:t,light,revision,locked,actions}:{turn:Turn;light:boolean;revision:number;locked:boolean;actions:RefObject<TurnActions>}){
@@ -165,7 +165,8 @@ export default function ConversationWorkspace({market,light,visible,onHistory,on
    const reply=await post<MarketReply>(environment==='live'?'/live/assistant/chat':'/assistant/live-chat',{
     message,llm_enabled:true,...selectedOptions,conversation_id:threadId,conversation:buildDialogueMemory(turns,threadId),
     previous_questions:turns.slice(-4).map(t=>t.question.slice(0,600)),
-    ...(side?{side}:{}),advice_mode,include_cases:Boolean(side),include_macro:requestsMacroContext(question),
+    // Cases and advice are always requested; without a side the backend compares both.
+    ...(side?{side}:{}),advice_mode,include_cases:true,include_macro:requestsMacroContext(question),
     draft:{...analysisInput,...riskBudgetFields(initialBudget)},input_revision:analysisRevision,
    });
    receive({reply});
@@ -189,6 +190,7 @@ export default function ConversationWorkspace({market,light,visible,onHistory,on
    const staleNote=switched?'已切換對話，本次沒有自動修改委託。':'欄位已在解析期間變更，本次沒有套用文字修改。';
    receive({noteImportant:stale||['CLARIFY','UNSUPPORTED','PREPARE','EDIT'].includes(interpretation.intent),note:stale?staleNote:interpretation.message,proposal:!stale&&interpretation.intent==='DISCUSS'&&Object.keys(interpretation.proposal).length?interpretation.proposal:undefined,proposalRevision:analysisRevision});
    if(interpretation.intent==='CLARIFY'||interpretation.intent==='UNSUPPORTED')return;
+   if(interpretation.focus==='COMPARE'){await requestAnalysis(question,null,'COMPARE');return;}
    const side=discussionSide(forcedSide??interpretation.analysis_side,analysisInput.side,initialSide);if(!switched)sideRef.current=side;
    if(!needsAnalysis(interpretation.intent,interpretation.patch,before.side,side,turns.some(t=>Boolean(t.reply)))){
     if(interpretation.intent==='EDIT'||interpretation.intent==='PREPARE')receive({noteImportant:true,note:stale?staleNote:`${changedFields(before,analysisInput).join('；')||interpretation.message}。請重新檢查委託。`});

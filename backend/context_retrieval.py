@@ -30,7 +30,9 @@ REJECTION_LABELS = {
     'tick_volume_unavailable':'歷史tick量資料不足或基準有缺棒',
     'tick_volume_source':'tick量來源不一致，無法比較',
     'tick_volume_query':'查詢tick量資料不足，無法比較',
+    'tick_volume_check':'價格情境通過，但tick報價活躍度未通過或無法比較',
 }
+NEAR_LIMIT = 3
 
 
 def description(features):
@@ -41,7 +43,7 @@ def description(features):
 
 def unavailable(reason,*,tick_enabled=True):
     result = dual_unavailable(reason)
-    result.update(rule_status='INSUFFICIENT_DATA', similarity_sufficiency='INSUFFICIENT_DATA',
+    result.update(rule_status='INSUFFICIENT_DATA', similarity_sufficiency='INSUFFICIENT_DATA', near_cases=[],
                   sufficiency=dict(status='insufficient',label='盤面資料不足',reasons=[reason],
                                    matched_groups=0,is_success_probability=False))
     result['comparison'].update(method=METHOD,basis='context_rules',thresholds=dict(THRESHOLDS),
@@ -123,36 +125,46 @@ class ContextIndex(DualPathIndex):
         reason = {
             'PASSED':'各項差距均通過目前試驗容忍；按最大標準化差距、合計及編號排序，群與盤面時點去重。',
             'NO_COMPARABLE_CASES':'沒有同方向、已成熟且觀察窗口不重疊的完整雙週期歷史案例。',
-            'NO_RULE_MATCH':'有可比較的歷史案例，但沒有案例通過全部情境條件；未補入未通過的近鄰。',
+            'NO_RULE_MATCH':'有可比較的歷史案例，但沒有案例通過全部情境條件；另列最接近但未達門檻的案例供參考，不列入統計。',
             'UNCERTAIN_EVENT':'當前收盤位於參考區間邊界附近，事件階段尚不明確，暫不判定符合案例。',
             'INSUFFICIENT_DATA':'查詢或歷史五分鐘原生tick量不可比較（來源／缺量／連續基準不足），未沿用不含量能的舊結果。',
         }[status]
-        displayed = []
-        for row in ranked[:top_k]:
+        def view(row, passed):
             c = self.lookup[row['case_id']]; f = self.features[c['id']]
             safe = {k:v for k,v in c.items() if k not in (
                 'size_profile','scope_private','market_profile','market','source_format','market_alignment_reason')}
-            safe.update(distance=None,candidate_tier='full',retrieval_method=METHOD,
+            safe.update(distance=None,candidate_tier='full' if passed else 'near_miss',retrieval_method=METHOD,
                 reference_alignment='PROJECT_REFERENCE',clock_status='UNKNOWN',
                 path_distance_pct=row['d5'],hour_path_distance_pct=row['d1h'],
                 tail_path_distance_pct=row['dtail'],volatility_ratio=row['vol_ratio'],
                 event_stage=f['event'],event_label=EVENT_LABELS[f['event']],
                 query_event_stage=q['event'],query_event_label=EVENT_LABELS[q['event']],
                 tail_direction=TAIL_LABELS[f['tail_direction']],query_tail_direction=TAIL_LABELS[q['tail_direction']],
-                market_state_text=description(f),context_check=dict(passed=True,
+                market_state_text=description(f),context_check=dict(passed=passed,
                     score_max=row['score_max'],score_sum=row['score_sum'],thresholds=dict(THRESHOLDS)),
-                match_reasons=['買賣方向相同','事件階段相同','末段方向不相反','雙週期與末段路徑、波動均通過試驗容忍'],
-                differences=['通過自定試驗規則，不是經人工校準的相似機率',
+                match_reasons=['買賣方向相同','事件階段相同','末段方向不相反','雙週期與末段路徑、波動均通過試驗容忍'] if passed else ['買賣方向相同'],
+                differences=['通過自定試驗規則，不是經人工校準的相似機率' if passed else '未通過相似門檻，只作參考，不列入歷史結果分布或建議依據',
                              '參考行情依來源時間模型定位；券商原始時鐘尚未獨立核實'])
-            if tick['enabled']:
+            if not passed:
+                safe['failed_checks']=[REJECTION_LABELS[k] for k in row['reasons'] if k in REJECTION_LABELS]
+            if tick['enabled'] and passed:
                 safe['tick_comparison']=row['tick_comparison']
                 safe['match_reasons'].append('五分鐘相對tick報價活躍度差距不超過2倍')
-            displayed.append(safe)
+            return safe
+        displayed = [view(row, True) for row in ranked[:top_k]]
+        near = []
+        # With no passing case, the closest rejected ones are listed apart so the
+        # trader can see why; they never enter statistics, ranking or advice.
+        if status in ('NO_RULE_MATCH','UNCERTAIN_EVENT','INSUFFICIENT_DATA') and pool:
+            kept = {row['case_id'] for row in retained}
+            volume_only = [dict(row, reasons=['tick_volume_check']) for row in evaluated['_passed_rows'] if row['case_id'] not in kept]
+            rows = sorted(volume_only + evaluated['nearest_rejected'], key=lambda r:(r['score_max'],r['score_sum'],r['case_id']))
+            near = [view(row, False) for row in distinct_rows(rows, self.descriptions, top_k=NEAR_LIMIT)]
         passed = status=='PASSED'
         return dict(original_performance=summarize_original_trades([self.lookup[row['case_id']] for row in ranked]),
             total=len(ranked),wins=counts_out['win'],losses=counts_out['loss'],flat=counts_out['flat'],
             unknown=counts_out['unknown'],win_rate=str((Decimal(counts_out['win'])*100/known).quantize(Decimal('.1'))) if known else None,
-            cases=displayed,full_cases=displayed,five_minute_only_cases=[],five_minute_only_total=0,
+            cases=displayed,full_cases=displayed,five_minute_only_cases=[],five_minute_only_total=0,near_cases=near,
             profit_cases=[c for c in displayed if _profit_sign(c)>0],loss_cases=[c for c in displayed if _profit_sign(c)<0],
             rule_status=status,similarity_sufficiency='RULE_PASSED' if passed else 'NO_MATCH',
             query_status='candidate_only',query_reason=None,candidate_market_unavailable_reason=None,

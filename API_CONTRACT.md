@@ -456,3 +456,9 @@ Results retain the standard case response, add `retrieval_method`, `hour_path_ra
 
 
 2026-11-10 同快照助手摘要：MarketReply新增可選 `summary_evidence_state`（COMPLETE／INCOMPLETE_HISTORY／MODEL_REJECTED／NOT_REQUIRED／NOT_CHECKED）、`summary_evidence_missing`及受控 `grounding_failure_code`。COMPLETE僅是首段引用與結構檢查，不表示預測正確。新版聊天與確認區共用同draft固定snapshot_id/as_of_utc的首個model section；pending／error／刷新後stale不引用程式WAIT。模型失敗不自動重試或送單。全池平均價格報酬及獲利比例token固定顯示百分號；有效分母與全池總數仍區分。詳見docs/coherent_order_review_20261110.md。
+
+2026-11-12 交易員問法與相似案例補充（取代上文「沒有方向不能查案例、首頁以include_cases=false分析」的舊作法）：
+- `POST /api/assistant/interpret` 回傳新增 `focus:'COMPARE'|null`。「多還是空／偏多還是偏空／long or short」為 `DISCUSS`＋`focus=COMPARE`、`analysis_side=null`，不是CLARIFY。交易員簡寫（3930空、空3930、接多、追空、放空、long、short、3955停損、3940進）可辨識；只有方向與點位、沒有手數或單型且沒有準備／修改字眼時為 `DISCUSS`，點位只放 `proposal`，`patch` 為空。區間、點數、否定字眼在問句中改為 `DISCUSS`（無proposal）；在建立／修改委託時仍 `CLARIFY`。
+- `POST /api/assistant/live-chat`：`side` 改為可省略；省略且 `include_cases=true` 時預設 `advice_mode=COMPARE`，有 `side` 時預設 `SIDE`。後端以同一解析器讀問句：問句方向優先於 `side`，`focus=COMPARE` 時用 COMPARE。問句自帶點位時，後端另建只用於本次分析的計畫副本（`plan_source:'MESSAGE'`、`plan_notes`），委託表單與後端草稿不變；未給單型時依同快照報價判斷掛單（LIMIT）或觸價進場（內部 `STOP`，只用於試算）；未給手數時用券商最小手數並揭露。
+- `trade_advice.costs` 新增 `source:'CONFIGURED'|'QUOTE_SPREAD'`。未設定 `GOLD_ADVICE_*` 時，基準＝同快照點差、較高＝2×點差＋0.10 USD/oz，並標示為估算。
+- `case_comparison` 新增 `near_cases`（最多3筆，`ref` 為近似甲／乙／丙、`metrics`、`failed_checks`、`event`、`tail_direction`），只在沒有案例通過時出現；不計入 `counts.passed`、歷史結果分布或建議。檢索結果同步新增 `near_cases`（`candidate_tier:'near_miss'`、`context_check.passed=false`）。新增 fact `history.near`。定義見 `docs/similarity_definition_20261112.md`。

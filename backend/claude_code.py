@@ -110,6 +110,33 @@ def failure_status(text):
     return 'provider_error'
 
 
+def acquire_slot(slot):
+    """Queue behind the running analysis (default 60 s) rather than failing at once."""
+    try:wait=float(os.getenv('GOLD_LLM_QUEUE_SECONDS','60'))
+    except ValueError:wait=60.0
+    wait=min(max(wait,0.0),120.0)
+    return slot.acquire(blocking=False) if wait<=0 else slot.acquire(timeout=wait)
+
+
+def json_object_text(text):
+    """Return the one JSON object in a reply, tolerating a fence or brief prose.
+
+    Models sometimes add a sentence or a Markdown fence around the object. One
+    object is read; two objects, arrays or a broken object stay invalid. All
+    downstream fact, number and citation checks still run on the result.
+    """
+    fence=re.fullmatch(r'\s*```(?:json)?\s*\n([\s\S]*?)\n```\s*',text,flags=re.I)
+    if fence:text=fence.group(1)
+    try:
+        if isinstance(json.loads(text),dict):return text
+    except ValueError:pass
+    start=text.find('{')
+    if start<0:raise ValueError('no JSON object')
+    parsed,end=json.JSONDecoder().raw_decode(text,start)
+    if not isinstance(parsed,dict) or '{' in text[end:]:raise ValueError('expected one JSON object')
+    return text[start:end]
+
+
 def complete(system,prompt,*,json_output=False,model=None,effort=None):
     model=(model or os.getenv('GOLD_CLAUDE_MODEL','sonnet')).strip()
     effort=(effort or os.getenv('GOLD_CLAUDE_EFFORT','medium')).strip()
@@ -121,7 +148,7 @@ def complete(system,prompt,*,json_output=False,model=None,effort=None):
     if not 1<=timeout<=150 or len(prompt)>180_000 or len(system)>30_000:return dict(result,status='invalid_configuration')
     cmd=command()
     if not cmd:return dict(result,status='cli_not_installed')
-    if not SLOT.acquire(blocking=False):return dict(result,status='busy')
+    if not acquire_slot(SLOT):return dict(result,status='busy')
     try:
         with tempfile.TemporaryDirectory(prefix='gold-desk-claude-') as cwd:
             argv=cmd+safe_flags()+['-p','--output-format','json','--no-session-persistence',
@@ -143,14 +170,7 @@ def complete(system,prompt,*,json_output=False,model=None,effort=None):
         text=body.get('result')
         if not isinstance(text,str) or not text.strip():return dict(result,status='invalid_response')
         if json_output:
-            try:
-                # Some official CLI versions wrap otherwise valid JSON in a
-                # single Markdown fence. Accept only that exact envelope; all
-                # downstream fact/number checks still run on the parsed object.
-                fence=re.fullmatch(r'\s*```(?:json)?\s*\n([\s\S]*?)\n```\s*',text,flags=re.I)
-                if fence:text=fence.group(1)
-                parsed=json.loads(text)
-                if not isinstance(parsed,dict):raise ValueError('expected object')
+            try:text=json_object_text(text)
             except ValueError:return dict(result,status='invalid_response')
         return dict(result,status='ok',text=text.strip())
     except OSError:return dict(result,status='cli_unavailable')

@@ -64,7 +64,8 @@ def scrub(text: str) -> str:
     key = os.getenv('GOLD_LLM_API_KEY')
     if key:
         text = text.replace(key, '[已遮罩金鑰]')
-    return re.sub(r'\b\d{8,}\b', '[已遮罩識別數字]', text)
+    # Mask long integer runs (account-like IDs) but not the digits of a decimal.
+    return re.sub(r'(?<![\d.])\d{8,}(?!\d|\.\d)', '[已遮罩識別數字]', text)
 
 
 def utc(value: int) -> str:

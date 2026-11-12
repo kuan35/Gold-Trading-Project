@@ -137,3 +137,62 @@ def test_lot_after_direction_is_not_misread_as_a_second_entry_price():
     assert result['patch']=={'side':'BUY','order_type':'LIMIT','lot':'0.1','limit_price':'4200','sl':'4190'}
     result=interpret_message('準備做多0.1手市價',{})
     assert result['patch']=={'side':'BUY','order_type':'MARKET','lot':'0.1'}
+
+
+# Trader phrasing (2026-11-12): shorthand sides, levels and which-side questions
+# must reach an answer instead of a clarification; orders still need explicit edits.
+@pytest.mark.parametrize('message,side', [
+    ('3930空', 'SELL'), ('空3930', 'SELL'), ('3930空，停損3945', 'SELL'),
+    ('3930可以空嗎', 'SELL'), ('現在可以接多嗎', 'BUY'), ('long 3925 sl 3910', 'BUY'),
+    ('現在適合追空嗎', 'SELL'), ('放空可以嗎', 'SELL'), ('short here?', 'SELL'),
+    ('空單要不要先出場', 'SELL'), ('3925多', 'BUY'), ('現在可以買嗎', 'BUY'),
+])
+def test_trader_shorthand_is_read_as_a_discussion_side(message, side):
+    result = interpret_message(message, draft=BUY_DRAFT if side == 'SELL' else None)
+    assert result['intent'] == 'DISCUSS'
+    assert result['analysis_side'] == side
+    assert result['patch'] == {}
+
+
+def test_trader_levels_become_a_hypothetical_proposal_not_a_patch():
+    result = interpret_message('3930空，停損3945，可以嗎', draft=BUY_DRAFT)
+    assert result['proposal'] == {'side': 'SELL', 'limit_price': '3930', 'sl': '3945'}
+    result = interpret_message('long 3925 sl 3910 tp 3950', draft=BUY_DRAFT)
+    assert result['intent'] == 'DISCUSS' and result['patch'] == {}
+    assert result['proposal'] == {'side': 'BUY', 'limit_price': '3925', 'sl': '3910', 'tp': '3950'}
+    result = interpret_message('3930附近可以空嗎')
+    assert result['proposal'] == {'side': 'SELL', 'limit_price': '3930'}
+
+
+@pytest.mark.parametrize('message', [
+    '現在該做多還是做空？', '偏多還是偏空，給我明確建議', '多還是空', '現在要買還是賣',
+    'long or short?', '做多做空哪邊比較好',
+])
+def test_which_side_question_is_a_comparison_not_a_clarification(message):
+    result = interpret_message(message, draft=BUY_DRAFT, analysis_side='BUY')
+    assert result['intent'] == 'DISCUSS'
+    assert result['analysis_side'] is None
+    assert result['focus'] == 'COMPARE'
+    assert result['patch'] == {} and result['proposal'] == {}
+
+
+@pytest.mark.parametrize('message,side', [
+    ('3900到3950區間怎麼看', 'SELL'), ('停損設20點可以嗎', 'SELL'),
+    ('不要做空比較好嗎', None), ('金價會不會跌到3900或3880', 'SELL'),
+])
+def test_vague_numbers_or_negation_in_a_question_still_get_an_answer(message, side):
+    result = interpret_message(message, draft=BUY_DRAFT, analysis_side='SELL')
+    assert result['intent'] == 'DISCUSS'
+    assert result['analysis_side'] == side
+    assert result['patch'] == {} and result['proposal'] == {}
+
+
+@pytest.mark.parametrize('message', ['停損3945會虧多少？', '差不多3930了嗎', '要等多久', '清空停損'])
+def test_ordinary_words_are_not_read_as_a_side(message):
+    assert interpret_message(message)['analysis_side'] is None
+
+
+def test_order_spec_without_question_still_edits_the_ticket():
+    result = interpret_message('做空0.1手市價，停損3945', draft=BUY_DRAFT)
+    assert result['intent'] == 'EDIT'
+    assert result['patch'] == {'side': 'SELL', 'lot': '0.1', 'order_type': 'MARKET', 'sl': '3945'}

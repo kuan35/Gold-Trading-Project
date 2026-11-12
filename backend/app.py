@@ -507,7 +507,13 @@ def _live_retrieval(snapshot: dict, side: str, method: str = CONTEXT_METHOD) -> 
     return result, query
 
 
-def _advice_costs():
+def _advice_costs(snapshot=None):
+    """Configured round-trip costs, else a labeled estimate from this quote.
+
+    Without configuration the baseline is the current spread and the stress
+    case is twice the spread plus 0.10 USD/oz for commission and slippage; the
+    source travels with the advice so the estimate is never shown as a fee.
+    """
     totals = {}
     try:
         for scenario in ('baseline', 'stress'):
@@ -517,9 +523,18 @@ def _advice_costs():
             if any(not v.is_finite() or not 0 <= v <= 1000 for v in values):
                 return None
             totals[scenario + '_usd_per_oz'] = str(sum(values))
+        return dict(totals, source='CONFIGURED')
     except (KeyError, ArithmeticError, ValueError):
+        pass
+    try:
+        quote = (snapshot or {})['quote']
+        spread = Decimal(str(quote['ask'])) - Decimal(str(quote['bid']))
+        if not spread.is_finite() or not 0 <= spread <= 50:
+            return None
+    except (KeyError, TypeError, ArithmeticError, ValueError):
         return None
-    return totals
+    return dict(baseline_usd_per_oz=str(spread), stress_usd_per_oz=str(spread * 2 + Decimal('0.10')),
+                source='QUOTE_SPREAD')
 
 
 def _frozen_trade_advice(snapshot, query, side, draft, now):
@@ -537,7 +552,10 @@ def _frozen_trade_advice(snapshot, query, side, draft, now):
             scenario = dict(side=draft['side'], entry=preview['entry_price'],
                             sl=(preview.get('sl') or {}).get('price'), tp=(preview.get('tp') or {}).get('price'))
     index = getattr(engine.cases, 'context_index', None)
-    advice = trade_advice(index, query, case_forward_store, _advice_costs(), side=side, draft=scenario, risk=risk)
+    costs = _advice_costs(snapshot)
+    advice = trade_advice(index, query, case_forward_store, costs, side=side, draft=scenario, risk=risk)
+    if advice.get('costs') and costs:
+        advice['costs'] = dict(advice['costs'], source=costs['source'])
     signal = signal_for_query(query)
     direction = side or advice['side'] or signal['side']
     if direction != signal['side']:
@@ -1069,21 +1087,61 @@ def live_account_chat(request:Request,body:LiveChatInput):
     return _answer_market_chat(_live_read_snapshot(query=True),body)
 
 
+PLAN_FIELDS=('side','order_type','lot','limit_price','sl','tp','risk_usd','equity_pct')
+
+
+def _analysis_draft(draft,hint,side,snapshot):
+    """Fold the sentence's own levels into a read-only analysis copy.
+
+    「3930空，停損3945」 is analysed with those levels even if the ticket is
+    empty or says otherwise; the ticket itself is never changed here. Missing
+    order type follows the quote (limit or breakout entry), missing size uses
+    the broker minimum, and both are disclosed as assumptions.
+    """
+    proposal={k:v for k,v in (hint.get('proposal') or {}).items() if v not in (None,'')}
+    if hint.get('intent')!='DISCUSS' or proposal.get('side',side)!=side or not {'limit_price','sl','tp','lot'}&proposal.keys():return draft
+    form=dict(draft or {})
+    plan={k:form.get(k) for k in PLAN_FIELDS} if form.get('side') in (None,side) else {k:form.get(k) for k in ('risk_usd','equity_pct')}
+    plan.update(proposal,side=side);notes=[]
+    quote=snapshot.get('quote') or {};symbol=snapshot.get('symbol') or {}
+    if 'order_type' not in proposal and (plan.get('order_type') not in ('MARKET','LIMIT') or 'limit_price' in proposal):
+        try:entry=Decimal(plan['limit_price']) if plan.get('limit_price') else None;bid,ask=Decimal(quote['bid']),Decimal(quote['ask'])
+        except (KeyError,TypeError,ArithmeticError):entry=bid=ask=None
+        if entry is None or bid is None:
+            plan['order_type']='MARKET';plan['limit_price']=''
+            if 'limit_price' in proposal:notes.append('報價未就緒，進場價暫以市價欄位處理')
+        elif side=='BUY' and entry<ask or side=='SELL' and entry>bid:
+            plan['order_type']='LIMIT';notes.append('進場價還沒到，以掛單成交後試算')
+        else:
+            plan['order_type']='STOP';notes.append('進場價已在目前價格的追價方向，以觸價（突破／跌破）成交後試算')
+    if not plan.get('lot'):
+        cents,minimum=symbol.get('lot_size_cents'),symbol.get('min_volume_cents')
+        if type(cents) is int and type(minimum) is int and cents>0 and minimum>0:
+            plan['lot']=format(Decimal(minimum)/Decimal(cents),'f');notes.append('沒有說手數，以券商最小手數試算')
+    return dict(plan,plan_source='MESSAGE',plan_notes=notes)
+
+
 def _answer_market_chat(snapshot,body):
     macro=select_context(macro_calendar.snapshot(refresh=True),body.message) if body.include_macro else None
     now=_analysis_capture_time(snapshot);retrieval=None;query={}
-    mode=body.advice_mode
-    analysis_side=body.side
+    side_given='side' in body.model_fields_set
+    # The sentence itself is the most explicit statement of side and levels.
+    hint=interpret_message(body.message,None,body.side if side_given else None)
+    analysis_side=hint['analysis_side'] or body.side;side_given=side_given or bool(hint['analysis_side'])
+    mode=body.advice_mode or ('COMPARE' if hint.get('focus')=='COMPARE' else None)
+    if body.include_cases and not mode:mode='SIDE' if side_given else 'COMPARE'
     if body.include_cases or mode:
         if build_live_context(snapshot,now=now)['status']=='CURRENT':
             if mode=='COMPARE':
                 signal=signal_for_query(profile_from_live_dual_snapshot(snapshot))
-                analysis_side=signal['side'] or body.side
+                analysis_side=signal['side'] or analysis_side
             retrieval,query=_live_retrieval(snapshot,analysis_side)
         else:retrieval=context_unavailable('BROKER_QUOTE_UNAVAILABLE')
         retrieval=dict(retrieval,query_side=analysis_side)
     draft=body.draft.model_dump() if body.draft else None
-    advice=_frozen_trade_advice(snapshot,query,body.side if mode=='SIDE' else None,draft,now) if mode else None
+    if mode!='COMPARE' and side_given:draft=_analysis_draft(draft,hint,analysis_side,snapshot)
+    advice_draft=dict(draft,order_type='LIMIT') if draft and draft.get('order_type')=='STOP' else draft
+    advice=_frozen_trade_advice(snapshot,query,analysis_side if mode=='SIDE' else None,advice_draft,now) if mode else None
     bundle=prepare_analysis(snapshot,analysis_side,retrieval,query,profiles=getattr(engine.cases,'candidate_profiles',{}),now=now,operation_sources=_analysis_operation_sources(retrieval),draft=draft,input_revision=body.input_revision,forward_store=case_forward_store,execution_store=case_execution_store,advice=advice)
     if macro is not None:bundle=augment_bundle(bundle,macro)
     saved=analysis_snapshots.put(bundle)

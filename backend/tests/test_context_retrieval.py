@@ -147,3 +147,26 @@ def test_live_route_does_not_overwrite_missing_history_with_ready_market_status(
     result=json.loads(response.body)
     assert result['query_status']=='insufficient' and result['rule_status']=='INSUFFICIENT_DATA'
     assert result['query_reason']
+
+
+def test_no_match_lists_the_nearest_cases_separately_and_outside_statistics():
+    s=store()
+    for p in s.candidate_profiles.values():p['indicators']['5m_atr_pct']='50'
+    r=retrieve(s)
+    assert r['cases']==[] and r['total']==0 and r['original_performance']['total']==0
+    near=r['near_cases']
+    assert 1<=len(near)<=3 and all(c['context_check']['passed'] is False for c in near)
+    assert all('波動倍率超過容忍' in c['failed_checks'] for c in near)
+    assert all(c['candidate_tier']=='near_miss' for c in near)
+    from backend.case_context import build_case_context
+    context=build_case_context(r)
+    assert context['counts']['passed']==0 and 'performance' not in context
+    assert context['near_cases'][0]['ref']=='近似甲'
+    assert any(m['passed'] is False for m in context['near_cases'][0]['metrics'])
+    facts={f['id']:f for f in context['facts']}
+    assert 'history.near' in facts and 'history.aggregate' not in facts
+    assert '不列入' in facts['history.near']['text']
+
+
+def test_passed_retrieval_has_no_near_misses():
+    assert retrieve(store())['near_cases']==[]

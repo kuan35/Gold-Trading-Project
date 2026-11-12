@@ -6,13 +6,44 @@ from .tick_volume import LIMIT as TICK_LIMIT
 
 STATES={
  'PASSED':('有符合條件的案例','歷史案例通過目前情境試驗條件；不是完全相同或未來勝率。'),
- 'NO_RULE_MATCH':('有資料，但沒有符合案例','有可比較案例，但全部未通過條件；不補入未通過的近鄰。'),
+ 'NO_RULE_MATCH':('有資料，但沒有符合案例','有可比較案例，但全部未通過條件；另列最接近但未達門檻的案例供參考，不列入統計。'),
  'NO_COMPARABLE_CASES':('沒有合格比較池','沒有同方向、已成熟且觀察窗口不重疊的完整雙週期案例。'),
  'UNCERTAIN_EVENT':('事件階段尚不明確','目前收盤接近固定區間邊界，暫不判定符合案例。'),
  'INSUFFICIENT_DATA':('盤面或案例資料不足','所需已收棒或案例索引不足，不能解讀為所有案例都不像。'),
 }
 AXES=[('d5','path_distance_pct','五分鐘完整路徑','%'),('d1h','hour_path_distance_pct','一小時完整路徑','%'),
       ('dtail','tail_path_distance_pct','最近半小時路徑','%'),('vol_ratio','volatility_ratio','波動倍率','倍')]
+
+
+NEAR_REFS='甲乙丙'
+
+
+def near_cases(retrieval,status,thresholds,result,fact):
+    """List up to three closest rejected cases apart from the passed ones.
+
+    They explain how far the market is from any precedent; they are never
+    counted, ranked into statistics or used as support for advice.
+    """
+    result['near_cases']=[]
+    if status=='PASSED':return
+    for n,case in enumerate((retrieval.get('near_cases') or [])[:len(NEAR_REFS)],1):
+        metrics=[]
+        for key,field,axis,unit in AXES:
+            actual,tolerance=number(case.get(field)),number(thresholds.get(key))
+            passed=None if actual is None or tolerance is None else Decimal(actual)<=Decimal(tolerance)
+            metrics.append(dict(key=key,label=axis,actual=actual,tolerance=tolerance,unit=unit,passed=passed))
+        failed=[str(x) for x in case.get('failed_checks') or []][:6]
+        event=case.get('event_label') if case.get('event_label') in EVENT_LABELS.values() else '未知'
+        result['near_cases'].append(dict(ref='近似'+NEAR_REFS[n-1],case_id=case.get('id'),metrics=metrics,event=event,
+            tail_direction=case.get('tail_direction') if case.get('tail_direction') in TAIL_LABELS.values() else '未知',
+            failed_checks=failed,representative=representative(case)))
+    if result['near_cases']:
+        values={'near_count':str(len(result['near_cases']))};parts=[]
+        for n,row in enumerate(result['near_cases'],1):
+            values[f'near{n}_failed_state']='、'.join(row['failed_checks']) or '條件未全部通過'
+            values[f'near{n}_event_state']=row['event']
+            parts.append(row['ref']+'事件{{near'+str(n)+'_event_state}}，未通過：{{near'+str(n)+'_failed_state}}')
+        fact('history.near','沒有案例通過全部相似條件。最接近但未達門檻的{{near_count}}筆：'+'；'.join(parts)+'。這些只用來說明目前盤面離歷史前例有多遠，不列入歷史結果分布，也不作為建議依據。',values)
 
 
 def number(value,places=5):
@@ -108,7 +139,7 @@ def build_case_context(retrieval,query=None,*,snapshot_id=None):
     thresholds=comparison.get('thresholds') or {}
     if tick.get('enabled'):
         fact('history.tick_volume','已納入tick報價活躍度條件：目前量比{{tick_query_ratio}}，差距最多{{tick_limit}}倍。{{tick_basis_state}}',
-            dict(tick_query_ratio=tick.get('query_relative') or '無法比較',tick_limit=str(TICK_LIMIT),
+            dict(tick_query_ratio=number(tick.get('query_relative'),4) or '無法比較',tick_limit=str(TICK_LIMIT),
                 tick_basis_state='量比是末根已收五分鐘tick數除以前20根均量；非成交量。歷史tick量是同來源的獨立原生參考，不是舊參考K線的成交量；缺量或缺棒不補零'))
     if status=='PASSED':
         for n,case in enumerate((retrieval.get('cases') or [])[:5],1):
@@ -156,5 +187,6 @@ def build_case_context(retrieval,query=None,*,snapshot_id=None):
             values['rejected_'+str(n)]=str(row['count'])
             parts.append(row['label']+'：{{rejected_'+str(n)+'}}列')
         fact('history.rejections','未通過原因（同一列可有多個原因，不能直接相加成案例數）：'+'；'.join(parts)+'。',values)
+    near_cases(retrieval,status,thresholds,result,fact)
     fact('history.limits','以上僅依進場前已收棒與既定試驗條件比較；不以手數或盈虧排名，不作未來獲利判斷。原始案例時鐘尚未獨立核實。',{})
     return result

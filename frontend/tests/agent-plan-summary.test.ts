@@ -38,12 +38,12 @@ test('the answer footer states the actual matching and simulation denominators w
  const r={...reply,case_comparison:{counts:{passed:7,displayed:0,eligible:100},cases:[]},
   trade_advice:{action:'WAIT',simulations:{count:1}}} as unknown as MarketReply;
  const html=renderToStaticMarkup(createElement(AgentAnswer,{reply:r,onChart:()=>{}}));
- assert.match(html,/相似案例：7 組/);assert.match(html,/多空試算參考 1 組/);
- assert.ok(html.indexOf('相似案例：7 組')>html.indexOf('原單價格報酬為'));
- assert.doesNotMatch(html,/相似案例：100 組/);
+ assert.match(html,/相似案例 7 組（同方向、通過相似門檻）/);assert.match(html,/多空試算 1 組（通過同樣門檻、不分原單方向/);
+ assert.ok(html.indexOf('相似案例 7 組')>html.indexOf('原單價格報酬為'));
+ assert.doesNotMatch(html,/相似案例 100 組/);
  const same={...r,case_comparison:{...r.case_comparison!,counts:{passed:1,displayed:0,eligible:100}}};
  const single=renderToStaticMarkup(createElement(AgentAnswer,{reply:same,onChart:()=>{}}));
- assert.match(single,/相似案例：1 組/);assert.doesNotMatch(single,/多空試算參考/);
+ assert.match(single,/相似案例 1 組/);assert.match(single,/多空試算 1 組/);
 });
 
 test('unknown or invalid counts are not turned into a zero-match claim',()=>{

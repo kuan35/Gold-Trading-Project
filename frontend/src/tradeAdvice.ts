@@ -15,7 +15,7 @@ export type TradeAdvice = {
  as_of:number|null;
  simulations:Record<Side,SimulationStats>&{count:number};
  original:Record<Side,OriginalStats>;
- costs:null|{baseline_usd_per_oz:string;stress_usd_per_oz:string};
+ costs:null|{baseline_usd_per_oz:string;stress_usd_per_oz:string;source?:'CONFIGURED'|'QUOTE_SPREAD'};
  protection?:{
   status:'AVAILABLE'|'UNAVAILABLE';entry:string|null;stop:string|null;target:string|null;
   reward_risk_ratio:string|null;stop_basis:string|null;target_basis:string|null;
@@ -59,6 +59,8 @@ export function riskBudgetFields(budget:RiskBudget):{risk_usd?:string;equity_pct
 
 const pct=(value:string|null)=>value===null?'資料不足':new Decimal(value).toSignificantDigits(5).toFixed()+'%';
 const ratio=(positive:number,count:number)=>count?`${positive}／${count} 組`:'無可比較組';
+
+export const costSourceLabel=(costs:TradeAdvice['costs'])=>costs?.source==='QUOTE_SPREAD'?'以目前點差估算，未含實際佣金；較高情境＝2倍點差＋0.10':'';
 
 export function adviceRows(advice:TradeAdvice) {
  const {simulations,original}=advice;

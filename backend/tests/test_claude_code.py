@@ -71,6 +71,7 @@ def test_timeout_terminates_owned_process_and_releases_slot(monkeypatch):
 
 
 def test_busy_does_not_start_another_process(monkeypatch):
+    monkeypatch.setenv('GOLD_LLM_QUEUE_SECONDS','0')
     monkeypatch.setattr(claude_code.subprocess,'Popen',lambda *a,**k:pytest.fail('must not start'))
     with claude_code.SLOT:
         assert claude_code.complete('s','q')['status']=='busy'
@@ -111,3 +112,22 @@ def test_diagnostic_preview_and_default_mode_never_infer(monkeypatch,capsys):
     assert diagnostic.main([])==2
     assert diagnostic.main(['--allow-external'])==2
     assert '"inference_requested": false' in capsys.readouterr().out
+
+
+def test_a_second_request_waits_for_the_running_analysis_instead_of_failing(monkeypatch):
+    import threading,time
+    monkeypatch.setenv('GOLD_LLM_QUEUE_SECONDS','5')
+    class Process:
+        returncode=0
+        def __init__(self,*a,**kw):pass
+        def communicate(self,input=None,timeout=None):
+            return json.dumps({'type':'result','subtype':'success','is_error':False,'result':'{"sections":[]}'}),''
+    monkeypatch.setattr(claude_code.subprocess,'Popen',Process)
+    claude_code.SLOT.acquire()
+    threading.Timer(0.3,claude_code.SLOT.release).start()
+    started=time.monotonic()
+    assert claude_code.complete('s','q',json_output=True)['status']=='ok'
+    assert time.monotonic()-started>=0.25
+    monkeypatch.setenv('GOLD_LLM_QUEUE_SECONDS','0.2')
+    with claude_code.SLOT:
+        assert claude_code.complete('s','q')['status']=='busy'

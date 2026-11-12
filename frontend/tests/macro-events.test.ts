@@ -30,6 +30,7 @@ test('gold questions route independently but explicit order instructions stay in
  assert.equal(goldQuestionKind('CPI是什麼'),'knowledge');assert.equal(goldQuestionKind('今天有什麼重大經濟事件'),'calendar');
  assert.equal(goldQuestionKind('最近聯準會有何消息'),'news');assert.equal(goldQuestionKind('CPI前幫我買進0.1手'),null);assert.equal(goldQuestionKind('我想做多黃金，非農要注意什麼'),null);
  assert.equal(goldQuestionKind('今天聯準會消息如何影響黃金？'),'news');assert.equal(goldQuestionKind('什麼是停損'),'knowledge');
+ assert.equal(goldQuestionKind('黃金停損設20點可以嗎'),null);assert.equal(goldQuestionKind('黃金3930空可以嗎'),null);
 });
 test('knowledge render does not show missing quote error and archive retains both event scenarios',()=>{
  const reply:MarketReply={message:'知識',provider:'local_gold_knowledge',model:null,llm_status:'disabled',source:'official',market_status:'INFORMATION',as_of_utc:macro.as_of_utc,quote_time_utc:null,draft:null,followups:[],evidence:[],analysis_mode:'gold_knowledge',sections:[{title:'黃金知識',text:'知識解釋',fact_ids:[]},{title:'黃金關聯',text:'另一段',fact_ids:[]}],macro_context:macro,gold_relation:relation};

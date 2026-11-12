@@ -32,3 +32,11 @@ test('fallback notices say in plain words why a program summary replaced the AI 
  assert.match(readFileSync(new URL('../src/experience/AgentAnswer.tsx',import.meta.url),'utf8'),/fallbackNotice\(r\)/);
  assert.match(readFileSync(new URL('../src/ConversationWorkspace.tsx',import.meta.url),'utf8'),/fallbackNotice\(result\.reply\)/);
 });
+
+test('every chat question asks for cases and advice; which-side questions compare both sides',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../src/ConversationWorkspace.tsx',import.meta.url),'utf8');
+ assert.match(source,/include_cases:true/);
+ assert.doesNotMatch(source,/include_cases:Boolean\(side\)/);
+ assert.match(source,/interpretation\.focus==='COMPARE'\)\{await requestAnalysis\(question,null,'COMPARE'\)/);
+});

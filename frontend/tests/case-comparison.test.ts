@@ -30,3 +30,11 @@ test('native tick activity is a distinct fifth gate with query and history relat
  const html=renderToStaticMarkup(createElement(CaseComparison,{comparison:next,snapshotId:'abc'}));
  for(const text of ['報價活躍度','非成交量','目前量比','歷史量比','1.5'])assert.ok(html.includes(text),text);
 });
+
+
+test('nearest rejected cases are listed apart with what failed and by how much',async()=>{
+ const {nearCaseLine}=await import('../src/NoCaseReasons');
+ const line=nearCaseLine({ref:'近似甲',event:'區間內',tail_direction:'持平',failed_checks:['波動倍率超過容忍'],
+  metrics:[{key:'vol_ratio',label:'波動倍率',actual:'2.40000',tolerance:'2.00000',unit:'倍',passed:false},{key:'d5',label:'五分鐘完整路徑',actual:'0.10000',tolerance:'0.25000',unit:'%',passed:true}]});
+ assert.match(line,/^近似甲 · 區間內 · 未通過：波動倍率超過容忍（波動倍率 2.40000倍／門檻 2.00000倍）$/);
+});

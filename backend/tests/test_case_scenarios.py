@@ -86,3 +86,10 @@ def test_selected_original_trade_is_available_to_writer_only_as_bound_placeholde
     assert '2023-10-03' in reply['message'] and '1786.51' in reply['message']
     wrong=prepare_analysis(snap,'BUY',retrieval(),dict(as_of=1800000000),operation_sources={'PRIVATE_CASE':dict(source,id='OTHER')})
     assert not any(f['id'].startswith('history.trade') for f in wrong['context']['facts'])
+
+def test_sentence_plan_is_labeled_and_its_assumptions_are_disclosed():
+    plan=dict(side='BUY',lot='0.01',order_type='LIMIT',limit_price='1995',sl='1990',tp='',plan_source='MESSAGE',plan_notes=['沒有說手數，以券商最小手數試算'])
+    facts={f['id']:f for f in bundle(draft=plan)['context']['facts']}
+    assert facts['draft.terms']['text'].startswith('你這句話提到的計畫')
+    assert facts['draft.terms']['values']['draft_plan_notes_state']=='沒有說手數，以券商最小手數試算'
+    assert facts['draft.risk']['text'].startswith('依你這句話的計畫試算')

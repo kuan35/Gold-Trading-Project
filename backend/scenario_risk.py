@@ -24,8 +24,10 @@ def draft_risk(snapshot,draft,*,market_ready=True):
     if not draft:return base
     try:
         side=draft.get('side');kind=draft.get('order_type')
-        if side not in ('BUY','SELL') or kind not in ('MARKET','LIMIT') or not draft.get('lot'):return base
-        base.update(side=side,order_type=kind,conditional_on_fill=kind=='LIMIT')
+        # STOP exists only for a sentence's breakout/breakdown entry in read-only
+        # analysis; the order ticket itself still accepts MARKET or LIMIT only.
+        if side not in ('BUY','SELL') or kind not in ('MARKET','LIMIT','STOP') or not draft.get('lot'):return base
+        base.update(side=side,order_type=kind,conditional_on_fill=kind!='MARKET')
         quote=snapshot.get('quote') or {};symbol=snapshot.get('symbol') or {}
         if not market_ready or quote.get('status')!='CURRENT' or quote.get('age_seconds',99)>5:
             return dict(base,status='UNAVAILABLE',reason='報價未就緒，未使用舊價計算草稿風險。')
@@ -38,9 +40,11 @@ def draft_risk(snapshot,draft,*,market_ready=True):
             raise ValueError('手數不符合券商最小值、上限或級距')
         bid,ask=number(quote['bid']),number(quote['ask'])
         if ask<bid:raise ValueError('雙向報價無效')
-        entry=number(draft.get('limit_price')) if kind=='LIMIT' else ask if side=='BUY' else bid
+        entry=number(draft.get('limit_price')) if kind!='MARKET' else ask if side=='BUY' else bid
         if kind=='LIMIT' and (side=='BUY' and entry>=ask or side=='SELL' and entry<=bid):
             raise ValueError('限價不在非立即成交方向')
+        if kind=='STOP' and (side=='BUY' and entry<=ask or side=='SELL' and entry>=bid):
+            raise ValueError('突破進場價不在目前價格的追價方向')
         sign=D(1) if side=='BUY' else D(-1)
         stop=number(draft['sl']) if draft.get('sl') not in ('',None) else None
         target=number(draft['tp']) if draft.get('tp') not in ('',None) else None
@@ -52,7 +56,8 @@ def draft_risk(snapshot,draft,*,market_ready=True):
             stop_price=text(stop) if stop is not None else None,target_price=text(target) if target is not None else None,
             stop_loss_usd=usd(abs(entry-stop)*units) if stop is not None else None,
             reward_risk=text(abs(target-entry)/abs(stop-entry)) if stop is not None and target is not None else None,
-            assumption='假設指定限價已成交後的情境，不判定是否能成交。' if kind=='LIMIT' else '以同快照擬進場價計算，不是實際成交價。')
+            assumption='假設指定限價已成交後的情境，不判定是否能成交。' if kind=='LIMIT' else
+                '假設價格先觸及你寫的進場價再成交（突破／跌破進場），不判定是否能成交。' if kind=='STOP' else '以同快照擬進場價計算，不是實際成交價。')
     except (InvalidOperation,ValueError,TypeError,KeyError,ArithmeticError) as exc:
         return dict(base,status='INVALID',reason=str(exc) if isinstance(exc,ValueError) else '草稿數值無效，請核對欄位。')
 

@@ -59,7 +59,7 @@ def test_plan_keeps_risk_budget_constraints_and_direction_specific_protection():
     facts=live.trade_advice_facts(dict(action='ADJUST',headline='先調整',reason_code='RISK_BUDGET',reason='超出預算',
         protection=dict(status='AVAILABLE',entry='4000',stop='4010',target='3980',stop_basis='壓力上方',target_basis='前低',reward_risk_ratio='2',conditional=True)))
     plan=next(f for f in facts if f['id']=='advice.plan')
-    assert '超出使用者預算' in plan['values']['plan_constraint_state']
+    assert '超出你的風險預算' in plan['values']['plan_constraint_state']
     assert next(f for f in facts if f['id']=='advice.protection')['values']['advice_protection_side_state']=='做空'
 
 
@@ -361,3 +361,27 @@ def test_followup_inherits_recent_explicit_period_and_general_analysis_can_reset
     monkeypatch.setattr(live,'explain_context',provider)
     assert live.respond_live(snapshot(),'那支撐壓力呢？',enabled=True,now=NOW,previous_questions=['十五分鐘RSI如何'])['llm_status']=='ok'
     assert live.selection_question('分析目前黃金盤面',['十五分鐘RSI如何'])=='分析目前黃金盤面'
+
+
+def test_rejected_answer_is_retried_once_with_the_failure_reason(monkeypatch):
+    calls=[]
+    good={'sections':[{'title':'目前盤面','text':'目前可賣出價為 {{bid}}。','fact_ids':['quote']}]}
+    bad={'sections':[{'title':'盤面','text':'價格5000，獲利機率90%。','fact_ids':['quote']}]}
+    def provider(*a,**k):
+        calls.append(k['system_prompt'])
+        return dict(status='ok',model='test',text=json.dumps(bad if len(calls)==1 else good))
+    monkeypatch.setattr(live,'explain_context',provider)
+    answer=live.respond_live(snapshot(),'目前如何',enabled=True,now=NOW)
+    assert len(calls)==2 and answer['llm_status']=='ok' and '4120.12' in answer['message']
+    assert '上一次回覆' in calls[1] and '上一次回覆' not in calls[0]
+
+
+@pytest.mark.parametrize('status,retried',[('invalid_response',True),('truncated',True),('authentication_failed',False),('timeout',False),('busy',False)])
+def test_only_model_output_problems_are_retried(monkeypatch,status,retried):
+    calls=[]
+    def provider(*a,**k):
+        calls.append(1);return dict(status=status,model='test',text=None)
+    monkeypatch.setattr(live,'explain_context',provider)
+    answer=live.respond_live(snapshot(),'目前如何',enabled=True,now=NOW)
+    assert len(calls)==(2 if retried else 1)
+    assert answer['provider']=='local_market_rules' and answer['llm_status']==status

@@ -18,14 +18,16 @@ def test_llm_explains_program_values_with_tokens_and_receives_no_raw_scenario_da
         assert secret not in sent
     assert len(calls)==1
 
-def test_invented_scenario_number_is_rejected_without_provider_retry(monkeypatch):
+def test_invented_scenario_number_is_rejected_after_one_corrective_retry(monkeypatch):
+    # 2026-11-12 spec: one retry carrying the rejection reason, then program text.
     calls=[]
     def bad(*args,**kw):
-        calls.append(1)
+        calls.append(kw['system_prompt'])
         return dict(status='ok',model='test',text=json.dumps(dict(sections=[dict(title='風險',text='一定只會損失777美元。',fact_ids=['draft.risk'])])))
     monkeypatch.setattr(live_assistant,'explain_context',bad)
     r=live_assistant.respond_context(bundle()['context'],'後續風險',enabled=True)
-    assert r['provider']=='local_market_rules' and '777' not in r['message'] and len(calls)==1
+    assert r['provider']=='local_market_rules' and '777' not in r['message'] and len(calls)==2
+    assert len(calls[1])>len(calls[0]) and calls[1].startswith(calls[0])
 
 def test_all_periods_two_cases_and_draft_keep_program_fallback_available(monkeypatch):
     from copy import deepcopy

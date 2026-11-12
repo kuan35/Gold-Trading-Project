@@ -6,7 +6,7 @@ from hashlib import sha256
 import json,re
 from .assistant import explain_context,scrub
 from .dialogue_memory import dialogue_history
-from .live_assistant import writer_facts,render_model_sections,render_sections
+from .live_assistant import writer_facts,render_model_sections,render_sections,RETRYABLE,retry_hint
 from .macro_knowledge import relationship,knowledge,detect_topic
 from .macro_grounding import validate_macro_claims
 
@@ -84,12 +84,18 @@ def answer(question,kind,snapshot,*,enabled=False,provider=None,model=None,effor
  if enabled:
   payload=dict(kind=kind,as_of_utc=now,facts=writer_facts(facts),previous_dialogue=dialogue_history(conversation,conversation_id),coverage=snapshot['coverage'] if snapshot else '策展黃金知識，沒有即時行情')
   options={k:v for k,v in dict(provider_override=provider,model_override=model,effort_override=effort).items() if v is not None}
-  result=explain_context({},scrub(question),catalog=payload,system_prompt=SYSTEM,request_opt_in=True,**options)
-  base.update(model=result.get('model'),llm_status=result['status'],requested_effort=result.get('requested_effort',effort))
-  if result['status']=='ok':
-   try:
-    raw=json.loads(result['text'])['sections'];validate_macro_claims(raw)
-    sections,repaired=render_model_sections(raw,facts)
-    base.update(sections=sections,provider={'codex':'codex_market_analysis','claude_code':'claude_market_analysis'}.get(result.get('provider'),'groq_market_analysis'),llm_status='partial_grounding' if repaired else 'ok')
-   except (ValueError,KeyError,TypeError):base['llm_status']='invalid_grounding'
+  feedback=''
+  for attempt in (1,2):
+   result=explain_context({},scrub(question),catalog=payload,system_prompt=SYSTEM+feedback,request_opt_in=True,**options)
+   base.update(model=result.get('model'),llm_status=result['status'],requested_effort=result.get('requested_effort',effort),attempts=attempt)
+   code=None
+   if result['status']=='ok':
+    try:
+     raw=json.loads(result['text'])['sections'];validate_macro_claims(raw)
+     sections,repaired=render_model_sections(raw,facts)
+     base.update(sections=sections,provider={'codex':'codex_market_analysis','claude_code':'claude_market_analysis'}.get(result.get('provider'),'groq_market_analysis'),llm_status='partial_grounding' if repaired else 'ok')
+     break
+    except (ValueError,KeyError,TypeError) as exc:base['llm_status']='invalid_grounding';code=str(exc)
+   if attempt==2 or base['llm_status'] not in RETRYABLE:break
+   feedback=retry_hint(base['llm_status'],code)
  base['message']='\n\n'.join(s['title']+'\n'+s['text'] for s in base['sections']);return base

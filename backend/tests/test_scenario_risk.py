@@ -66,3 +66,10 @@ def test_input_objects_are_not_mutated():
     m,d,h=market(),draft(),history();before=deepcopy((m,d,h))
     project_scenario(h,draft_risk(m,d),'BUY')
     assert (m,d,h)==before
+
+def test_breakout_entry_from_a_sentence_uses_the_stated_price_and_is_conditional():
+    r=draft_risk(market(),dict(side='BUY',lot='0.10',order_type='STOP',limit_price='2005',sl='1995'))
+    assert r['status']=='AVAILABLE' and r['entry_price']=='2005' and r['stop_loss_usd']=='100.00'
+    assert r['conditional_on_fill'] and '觸及' in r['assumption']
+    wrong=draft_risk(market(),dict(side='BUY',lot='0.10',order_type='STOP',limit_price='1995'))
+    assert wrong['status']=='INVALID'

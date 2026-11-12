@@ -52,3 +52,10 @@ test('conversation shows the actionable headline first and distinguishes paired 
  assert.match(archived.answer,/8／12 組/);
  assert.match(archived.answer,/建議停利 4020.00/);
 });
+
+test('a spread-based cost estimate is labeled, configured costs are not',async()=>{
+ const {costSourceLabel}=await import('../src/tradeAdvice');
+ assert.match(costSourceLabel({baseline_usd_per_oz:'0.17',stress_usd_per_oz:'0.44',source:'QUOTE_SPREAD'}),/點差估算/);
+ assert.equal(costSourceLabel({baseline_usd_per_oz:'0.2',stress_usd_per_oz:'0.5',source:'CONFIGURED'}),'');
+ assert.equal(costSourceLabel(null),'');
+});

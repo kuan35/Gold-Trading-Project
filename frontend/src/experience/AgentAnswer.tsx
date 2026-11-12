@@ -33,8 +33,10 @@ export default function AgentAnswer(props:ComponentProps<typeof ConversationRepl
   (history.hist1_opened_day||history.hist1_opened_at)&&history.hist1_entry&&history.hist1_exit&&history.hist1_price_return;
  const count=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?v:null;
  const matches=count(c?.counts.passed),pairs=count(r.trade_advice?.simulations?.count);
- const sampleNote=matches!==null?`相似案例：${matches} 組${pairs!==null&&pairs!==matches?`；多空試算參考 ${pairs} 組歷史盤面`:''}`:
-  pairs!==null?`多空試算參考 ${pairs} 組相似盤面`:null;
+ // One wording everywhere: similar cases pass the same-side thresholds; the
+ // long/short simulation reuses admitted history for both sides after costs.
+ const sampleNote=[matches!==null?`相似案例 ${matches} 組（同方向、通過相似門檻）`:null,
+  pairs?`多空試算 ${pairs} 組（通過同樣門檻、不分原單方向，做多做空各算一次，扣成本後看 30 分鐘）`:null].filter(Boolean).join(' · ')||null;
  return <article className="ag-insight"><header><span className="ag-chip ag-chip-soft">{analysisLabel(r.provider)}{r.model&&modelAnalysis?` · ${selectionLabel(r.model,r.requested_effort)}`:''}{modelAnalysis&&r.llm_status==='partial_grounding'?(r.summary_evidence_state==='INCOMPLETE_HISTORY'?' · 歷史關聯未完成':' · 部分段落已篩除'):''}</span><time>{new Date(r.as_of_utc).toLocaleTimeString('zh-TW',{hour12:false})}</time></header>
   {fallbackNotice(r)&&<p role="status">{fallbackNotice(r)}</p>}
   {!consolidated&&r.trade_advice&&<TradeAdviceCard advice={r.trade_advice} staleDraft={Boolean(r.outcome_analysis&&oldRevision(r.outcome_analysis,currentRevision))} onChart={r.snapshot_id?()=>onChart('analysis','5m'):undefined}/>}

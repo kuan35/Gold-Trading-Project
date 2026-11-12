@@ -75,3 +75,11 @@ def test_invented_ratios_and_pool_extrema_fall_back(monkeypatch):
         assert result['status']=='unverified_claim' and result['text'] is None
     monkeypatch.setattr(httpx,'post',lambda *a,**k:httpx.Response(200,json={'choices':[{'message':{'content':'窗口下跌0.03%，歷史結果不是勝率。'},'finish_reason':'stop'}]}))
     assert assistant.explain_context(context,'分析')['status']=='ok'
+
+
+def test_scrub_masks_long_identifiers_but_not_decimal_digits(monkeypatch):
+    # 2026-11-12: answers showed 「中位數-0.[已遮罩識別數字]%」 for long decimals.
+    monkeypatch.delenv('GOLD_LLM_API_KEY', raising=False)
+    assert assistant.scrub('中位數-0.0123456789%，量比1.37720000倍') == '中位數-0.0123456789%，量比1.37720000倍'
+    assert '12345678' not in assistant.scrub('對帳單 12345678 的單')
+    assert '[已遮罩識別數字]' in assistant.scrub('編號123456789。')

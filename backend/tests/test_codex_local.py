@@ -39,3 +39,16 @@ def test_old_cli_without_isolation_flags_is_not_probed_or_reported_ready(monkeyp
  monkeypatch.setattr(c.subprocess,'run',lambda *a,**k:type('Help',(),{'returncode':0,'stdout':'old flags only'})())
  monkeypatch.setattr(c,'RPC',lambda *a:(_ for _ in ()).throw(AssertionError('must stop before auth probe')))
  assert c.configuration()['reason']=='cli_upgrade_required'
+
+
+def test_cli_notice_items_are_ignored_but_real_tools_and_failures_are_not():
+ notice=json.dumps({'type':'item.completed','item':{'type':'error','message':'Code Mode is unavailable because code-mode host is disabled.'}})
+ answer=json.dumps({'type':'item.completed','item':{'type':'agent_message','text':'說明如下 {"sections":[]} 以上'}})
+ done=json.dumps({'type':'turn.completed'})
+ assert c.parse_output('\n'.join([notice,answer,done]),True)==('ok','{"sections":[]}')
+ for tool in ('command_execution','file_change','mcp_tool_call','web_search'):
+  started=json.dumps({'type':'item.started','item':{'type':tool}})
+  assert c.parse_output('\n'.join([notice,started,answer,done]),True)[0]=='tool_use_rejected'
+ assert c.parse_output('\n'.join([notice,answer,'{"type":"turn.failed"}']),True)[0]=='provider_error'
+ two=json.dumps({'type':'item.completed','item':{'type':'agent_message','text':'{"a":1} {"b":2}'}})
+ assert c.parse_output('\n'.join([two,done]),True)[0]=='invalid_response'
