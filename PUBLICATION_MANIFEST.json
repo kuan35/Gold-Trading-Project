@@ -50,8 +50,8 @@
       "sha256": "89cd7a1982b1bf9419a05a7519423d0d82409eb7c9e2341add813f0a871b1c2f"
     },
     "HANDOFF.md": {
-      "bytes": 58237,
-      "sha256": "9680a737a3a64447f179539f08ef3a7ccd958e1feafca49fe881976a401025b2"
+      "bytes": 58793,
+      "sha256": "517a879cfc1dc966575960e9ef385875d770793085f68b6ca7ffcb28858ca7c5"
     },
     "LICENSE": {
       "bytes": 1304,
@@ -78,8 +78,8 @@
       "sha256": "49bf7bde044459ff53d887f6832b04f091c6399954956248d2f1374762998fc6"
     },
     "backend/analysis_history.py": {
-      "bytes": 4532,
-      "sha256": "910779de032af3249db71751262a5d9cfcc3907306c0b313be343919bcc27615"
+      "bytes": 4719,
+      "sha256": "9228f78a89462080933cf0a9834e273ca152ab807c14484462541c1a1359bd2e"
     },
     "backend/analysis_snapshots.py": {
       "bytes": 2725,
@@ -330,8 +330,8 @@
       "sha256": "81a58acfd77c40055f9b85b98d7c0f6d5bba18673461c390ce9621af374210a1"
     },
     "backend/tests/test_analysis_history.py": {
-      "bytes": 2923,
-      "sha256": "8ca5bcc2436910764bd79f6c7e7fcca5eaba2716113158df9251733768c97a3b"
+      "bytes": 3468,
+      "sha256": "4fe8bda77ab81c7f9ac1c26410a43f22e47c60183370da015c4e96c59c257bd3"
     },
     "backend/tests/test_analysis_history_api.py": {
       "bytes": 1856,
@@ -1226,8 +1226,8 @@
       "sha256": "536ba45830d10ff47de17c7ec7b4e49df43e391e6c68eb93e76956cd57734dd5"
     },
     "frontend/src/assistantProvider.ts": {
-      "bytes": 4061,
-      "sha256": "77cba91259449bbb1e28d1dcf64074e794955659478a28b55ab9b0a69d67de20"
+      "bytes": 5276,
+      "sha256": "53984bd6980196a86a377462f3dbffa7b794a964303a3bb97dee5a6aa65740a2"
     },
     "frontend/src/brokerActivity.ts": {
       "bytes": 2201,
@@ -1486,8 +1486,8 @@
       "sha256": "3ea7ec188dd0d50b12360d7f1d4b6618824e9f7bd9f5120abbc7c3a7f8caba9c"
     },
     "frontend/tests/assistant-provider.test.ts": {
-      "bytes": 2356,
-      "sha256": "555a50f162e59a554ab79ff49f21042fb4e0d2dec0a8cfcc1cc50655ed0083f0"
+      "bytes": 2783,
+      "sha256": "ce0d5e77544febe43b460e8ba107f5bc17819640518508c004c2fd7ac764c564"
     },
     "frontend/tests/broker-account.test.ts": {
       "bytes": 6015,

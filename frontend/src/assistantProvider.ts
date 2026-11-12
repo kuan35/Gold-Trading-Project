@@ -20,7 +20,7 @@ const AGAIN='可以再問一次。';
 // Plain words for why a program summary replaced the AI answer; numbers stay program-checked.
 const FALLBACK_REASONS:Record<string,string>={
  invalid_response:`AI 這次的回覆格式不對，系統讀不懂，所以改用程式整理的摘要。${AGAIN}`,
- invalid_grounding:'AI 這次的回覆裡有程式沒提供的數字或說法，為了避免寫錯，改用程式整理的摘要。',
+ invalid_grounding:`AI 這次的回覆沒有通過資料核對，為了避免寫錯，改用程式整理的摘要。${AGAIN}`,
  unverified_claim:'AI 這次的回覆提到沒有資料支持的比例或數字，為了避免寫錯，改用程式整理的摘要。',
  busy:'AI 正在處理另一個分析，這次先用程式整理的摘要。等它跑完再問一次即可。',
  timeout:`AI 太久沒有回應，這次先用程式整理的摘要。${AGAIN}`,
@@ -33,7 +33,18 @@ const FALLBACK_REASONS:Record<string,string>={
  invalid_configuration:'AI 的模型設定有誤，這次先用程式整理的摘要。請檢查助手設定。',
 };
 const NOT_A_FAILURE=['ok','partial_grounding','not_requested','disabled','market_unavailable','read_only'];
-export function fallbackNotice(reply:{provider:string;llm_status:string}):string|null{
+// Which data check rejected the AI answer; replies vary, so asking again often passes.
+const CHECK_REASONS:Record<string,string>={
+ 'invented number':`AI 這次的回覆寫了程式沒有提供的數字，為了避免寫錯，改用程式整理的摘要。${AGAIN}`,
+ 'unverified claim':`AI 這次的回覆用了沒有資料支持的說法（例如勝率、保證會漲跌），改用程式整理的摘要。${AGAIN}`,
+ 'unknown value':`AI 這次引用了不存在的資料，改用程式整理的摘要。${AGAIN}`,
+ 'invalid references':`AI 這次引用了不存在的資料，改用程式整理的摘要。${AGAIN}`,
+ 'no grounded narrative':`AI 這次每一段都沒有對上程式提供的資料，改用程式整理的摘要。${AGAIN}`,
+ 'too long':`AI 這次的回覆太長，超過畫面上限，改用程式整理的摘要。${AGAIN}`,
+ 'invalid model sections':`AI 這次的回覆段落格式不對（例如分了太多段），改用程式整理的摘要。${AGAIN}`,
+};
+export function fallbackNotice(reply:{provider:string;llm_status:string;grounding_failure_code?:string|null}):string|null{
  if(isModelAnalysis(reply.provider)||NOT_A_FAILURE.includes(reply.llm_status))return null;
+ if(reply.llm_status==='invalid_grounding'&&reply.grounding_failure_code&&CHECK_REASONS[reply.grounding_failure_code])return CHECK_REASONS[reply.grounding_failure_code];
  return FALLBACK_REASONS[reply.llm_status]??`AI 這次沒有給出可用的回答，先用程式整理的摘要。${AGAIN}`;
 }

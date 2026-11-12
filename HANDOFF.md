@@ -4,6 +4,10 @@
 - 修改 `README.md`、`AI_SETUP.md`、`docs/LOCAL_INSTALL.md`、`docs/TEAM_START_20261104.md`：已公開的逐筆交易員案例與完整本機盤面檢索資料分開說明；setup 不自動下載第三方行情，無資料包時 `doctor` 為 `synthetic_demo`。
 - 驗證：前端 `npm test` 237 passed；`npm run build` 與 `npm run build:pages` 成功；產品 `pytest -q backend/tests/test_package_local.py` 1 passed；`git diff --check` 通過。完整參考 K 線／券商量能仍未公開，須先核實再散布權利。未讀取憑證或送出委託。下一步：確認資料授權後再設計同學端取得方式。branch `main`，記錄時 commit N/A。
 
+## 2026-11-12 — 顯示 AI 回覆被擋的真正原因
+
+- `backend/analysis_history.py` 的回覆欄位白名單補上 `grounding_failure_code`、`summary_evidence_state`、`summary_evidence_missing`。原本這些狀態在回傳前被濾掉，畫面只能顯示籠統原因，「歷史關聯未完成」提示也無法出現。前端依失敗代碼用白話說明原因並提示可再問一次。模型輸出有隨機性，同一快照重問常會通過。後端 1019 passed、1 skipped；前端 238 passed。branch `main`；記錄時 commit N/A。
+
 ## 2026-11-12 — AI 改用程式摘要時用白話說明原因
 
 - AI 回覆因格式不符、正在處理另一個分析、逾時、登入或額度問題、或沒通過數字／引用檢查而改用程式摘要時，回答卡片與委託檢查訊息都會用白話說明原因與是否可再問一次（`frontend/src/assistantProvider.ts` 的 `fallbackNotice`）。不改任何後端檢查；回覆夾雜多餘文字仍依既有規則拒絕。前端 238 passed、build 成功；後端 1018 passed、1 skipped。branch `main`；記錄時 commit N/A。

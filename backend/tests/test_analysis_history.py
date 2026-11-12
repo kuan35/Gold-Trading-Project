@@ -44,3 +44,13 @@ def test_delete_reply_retains_shared_snapshot_and_other_answers(tmp_path):
  h.delete(one['analysis_ref'])
  with pytest.raises(DomainError):h.reply(one['analysis_ref'])
  assert h.reply(two['analysis_ref'])['message']=='second' and h.snapshot(SID)['snapshot_id']==SID
+
+
+def test_model_check_status_reaches_the_page_and_the_saved_answer(tmp_path):
+ r,b=capture()
+ r.update(llm_status='invalid_grounding',grounding_failure_code='too long',
+          summary_evidence_state='INCOMPLETE_HISTORY',summary_evidence_missing=['history.aggregate'])
+ saved=AnalysisHistory(tmp_path).save(r,b)
+ assert saved['grounding_failure_code']=='too long'
+ assert saved['summary_evidence_state']=='INCOMPLETE_HISTORY' and saved['summary_evidence_missing']==['history.aggregate']
+ assert AnalysisHistory(tmp_path).reply(saved['analysis_ref'])['grounding_failure_code']=='too long'

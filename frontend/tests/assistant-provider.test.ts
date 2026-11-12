@@ -18,7 +18,12 @@ test('fallback notices say in plain words why a program summary replaced the AI 
  const program=(llm_status:string)=>fallbackNotice({provider:'local_market_rules',llm_status});
  assert.match(program('invalid_response')!,/格式不對/);
  assert.match(program('busy')!,/另一個分析/);
- assert.match(program('invalid_grounding')!,/程式沒提供的數字/);
+ assert.match(program('invalid_grounding')!,/沒有通過資料核對.*再問一次/);
+ const rejected=(grounding_failure_code:string)=>fallbackNotice({provider:'local_market_rules',llm_status:'invalid_grounding',grounding_failure_code})!;
+ assert.match(rejected('invented number'),/程式沒有提供的數字/);
+ assert.match(rejected('too long'),/太長/);
+ assert.match(rejected('invalid model sections'),/段落格式/);
+ assert.match(rejected('unverified claim'),/勝率/);
  assert.match(program('timeout')!,/太久沒有回應/);
  assert.match(program('a_new_status')!,/再問一次/);
  for(const status of ['ok','partial_grounding','not_requested','disabled','market_unavailable','read_only'])assert.equal(program(status),null);
