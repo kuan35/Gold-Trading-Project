@@ -5,7 +5,7 @@ import {DraftAgentSession} from './draftAgent';
 import {requestModelOptions} from './modelSettings';
 import {useTicketPreview} from './TicketPreview';
 import TradingToolsPanel from './TradingToolsPanel';
-import {isModelAnalysis} from './assistantProvider';
+import {fallbackNotice,isModelAnalysis} from './assistantProvider';
 import AssistantSettings from './experience/AssistantSettings';
 import ConversationHistoryActions from './ConversationHistoryActions';
 import type {ComparisonSelection} from './caseComparisonData';
@@ -249,7 +249,7 @@ export default function ConversationWorkspace({market,light,visible,onHistory,on
       const updated={...checkedRef.current!,assessment:{state:'ready',reply:result.reply} as DraftAssessment};checkedRef.current=updated;setChecked(updated);
       annotate(id,{agentPending:false,reply:result.reply});
      }else{
-      const detail=result.status==='error'?result.message:result.reply.llm_status==='invalid_grounding'?'AI 回覆未通過資料核對。':result.reply.llm_status==='market_unavailable'?'這份草稿沒有有效行情，請更新盤面。':'請檢查助手連線。';
+      const detail=result.status==='error'?result.message:result.reply.llm_status==='market_unavailable'?'這份草稿沒有有效行情，請更新盤面。':fallbackNotice(result.reply)??'請檢查助手連線。';
       const updated={...checkedRef.current!,assessment:{state:'error',error:detail} as DraftAssessment};checkedRef.current=updated;setChecked(updated);
       annotate(id,{agentPending:false,error:`助手未能完成這次委託分析。 ${detail} 請重新檢查委託。`});
      }

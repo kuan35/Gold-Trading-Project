@@ -16,3 +16,24 @@ export function setupHint(status:AssistantConfiguration|null):string{
  if(!status.enabled)return '模型已設定但未啟用，請使用對應的本機啟動方式。';
  return `${status.provider_label??'語言模型'} 已就緒。送出問題時會使用所選模型解讀去識別摘要。`;
 }
+const AGAIN='可以再問一次。';
+// Plain words for why a program summary replaced the AI answer; numbers stay program-checked.
+const FALLBACK_REASONS:Record<string,string>={
+ invalid_response:`AI 這次的回覆格式不對，系統讀不懂，所以改用程式整理的摘要。${AGAIN}`,
+ invalid_grounding:'AI 這次的回覆裡有程式沒提供的數字或說法，為了避免寫錯，改用程式整理的摘要。',
+ unverified_claim:'AI 這次的回覆提到沒有資料支持的比例或數字，為了避免寫錯，改用程式整理的摘要。',
+ busy:'AI 正在處理另一個分析，這次先用程式整理的摘要。等它跑完再問一次即可。',
+ timeout:`AI 太久沒有回應，這次先用程式整理的摘要。${AGAIN}`,
+ truncated:'AI 的回覆太長被截斷，這次先用程式整理的摘要。可以問得更具體一點再試。',
+ authentication_failed:'AI 需要重新登入（例如 Claude Code 登入過期），這次先用程式整理的摘要。',
+ expired_key:'AI 的金鑰已過期，這次先用程式整理的摘要。請更新金鑰。',
+ rate_limited:'AI 的使用額度暫時用完，或短時間內問太多次，這次先用程式整理的摘要。稍後再試。',
+ cli_unavailable:'AI 程式（Claude Code）沒有啟動成功，這次先用程式整理的摘要。',
+ cli_not_installed:'找不到 Claude Code，這次先用程式整理的摘要。安裝並登入後就能使用。',
+ invalid_configuration:'AI 的模型設定有誤，這次先用程式整理的摘要。請檢查助手設定。',
+};
+const NOT_A_FAILURE=['ok','partial_grounding','not_requested','disabled','market_unavailable','read_only'];
+export function fallbackNotice(reply:{provider:string;llm_status:string}):string|null{
+ if(isModelAnalysis(reply.provider)||NOT_A_FAILURE.includes(reply.llm_status))return null;
+ return FALLBACK_REASONS[reply.llm_status]??`AI 這次沒有給出可用的回答，先用程式整理的摘要。${AGAIN}`;
+}

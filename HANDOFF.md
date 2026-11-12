@@ -4,6 +4,10 @@
 - 修改 `README.md`、`AI_SETUP.md`、`docs/LOCAL_INSTALL.md`、`docs/TEAM_START_20261104.md`：已公開的逐筆交易員案例與完整本機盤面檢索資料分開說明；setup 不自動下載第三方行情，無資料包時 `doctor` 為 `synthetic_demo`。
 - 驗證：前端 `npm test` 237 passed；`npm run build` 與 `npm run build:pages` 成功；產品 `pytest -q backend/tests/test_package_local.py` 1 passed；`git diff --check` 通過。完整參考 K 線／券商量能仍未公開，須先核實再散布權利。未讀取憑證或送出委託。下一步：確認資料授權後再設計同學端取得方式。branch `main`，記錄時 commit N/A。
 
+## 2026-11-12 — AI 改用程式摘要時用白話說明原因
+
+- AI 回覆因格式不符、正在處理另一個分析、逾時、登入或額度問題、或沒通過數字／引用檢查而改用程式摘要時，回答卡片與委託檢查訊息都會用白話說明原因與是否可再問一次（`frontend/src/assistantProvider.ts` 的 `fallbackNotice`）。不改任何後端檢查；回覆夾雜多餘文字仍依既有規則拒絕。前端 238 passed、build 成功；後端 1018 passed、1 skipped。branch `main`；記錄時 commit N/A。
+
 ## 2026-11-11 — 同學用自己的 Pepperstone 歷史行情自建案例索引
 
 - 新增 `python -m scripts.history_bootstrap plan|probe|download|build|verify|activate|all`：以同學本人在本機設定的 cTrader Open API（DEMO，或 LIVE 加 `--read-only`）唯讀下載案例需要的 5 分／1 小時 K 線與 tick 量，在 `private/personal_history/<來源指紋>/` 建立案例盤面、量能、後續走勢與進出場參考，驗證雜湊與來源後才寫入 `.env.local` 啟用。沿用同一份公開交易員案例與 `context_contract_v1` 規則；不同帳戶的覆蓋與配對可能不同。不送委託、不上傳行情、不印憑證。

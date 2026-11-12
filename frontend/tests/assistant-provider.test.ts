@@ -12,3 +12,18 @@ test('missing Claude login explains official login and never asks for tokens',()
  const hint=setupHint({configured:false,enabled:false,provider:'claude_code',provider_label:'Claude Code',reason:'authentication_required',model:'sonnet',supports_vision:false});
  assert.match(hint,/claude auth login/);assert.doesNotMatch(hint,/token|API key/);
 });
+
+test('fallback notices say in plain words why a program summary replaced the AI answer',async()=>{
+ const {fallbackNotice}=await import('../src/assistantProvider.ts');
+ const program=(llm_status:string)=>fallbackNotice({provider:'local_market_rules',llm_status});
+ assert.match(program('invalid_response')!,/格式不對/);
+ assert.match(program('busy')!,/另一個分析/);
+ assert.match(program('invalid_grounding')!,/程式沒提供的數字/);
+ assert.match(program('timeout')!,/太久沒有回應/);
+ assert.match(program('a_new_status')!,/再問一次/);
+ for(const status of ['ok','partial_grounding','not_requested','disabled','market_unavailable','read_only'])assert.equal(program(status),null);
+ assert.equal(fallbackNotice({provider:'claude_market_analysis',llm_status:'partial_grounding'}),null);
+ const {readFileSync}=await import('node:fs');
+ assert.match(readFileSync(new URL('../src/experience/AgentAnswer.tsx',import.meta.url),'utf8'),/fallbackNotice\(r\)/);
+ assert.match(readFileSync(new URL('../src/ConversationWorkspace.tsx',import.meta.url),'utf8'),/fallbackNotice\(result\.reply\)/);
+});

@@ -1,6 +1,6 @@
 import {useState,type ComponentProps} from 'react';
 import ConversationReply,{compactReplySections,AnswerSection} from '../ConversationReply';
-import {analysisLabel,isModelAnalysis} from '../assistantProvider';import {selectionLabel} from '../modelSettings';
+import {analysisLabel,fallbackNotice,isModelAnalysis} from '../assistantProvider';import {selectionLabel} from '../modelSettings';
 import {trendSignals} from '../discussionPanels';import NoCaseReasons from '../NoCaseReasons';
 import DraftScenarioRisk from '../DraftScenarioRisk';import {asksVolume} from '../LiveVolumeAnalysis';
 import TradeAdviceCard from '../TradeAdviceCard';
@@ -36,7 +36,7 @@ export default function AgentAnswer(props:ComponentProps<typeof ConversationRepl
  const sampleNote=matches!==null?`相似案例：${matches} 組${pairs!==null&&pairs!==matches?`；多空試算參考 ${pairs} 組歷史盤面`:''}`:
   pairs!==null?`多空試算參考 ${pairs} 組相似盤面`:null;
  return <article className="ag-insight"><header><span className="ag-chip ag-chip-soft">{analysisLabel(r.provider)}{r.model&&modelAnalysis?` · ${selectionLabel(r.model,r.requested_effort)}`:''}{modelAnalysis&&r.llm_status==='partial_grounding'?(r.summary_evidence_state==='INCOMPLETE_HISTORY'?' · 歷史關聯未完成':' · 部分段落已篩除'):''}</span><time>{new Date(r.as_of_utc).toLocaleTimeString('zh-TW',{hour12:false})}</time></header>
-  {r.llm_status==='invalid_grounding'&&<p role="status">這則 AI 回覆未通過資料引用或數值檢查，以下是程式摘要。</p>}
+  {fallbackNotice(r)&&<p role="status">{fallbackNotice(r)}</p>}
   {!consolidated&&r.trade_advice&&<TradeAdviceCard advice={r.trade_advice} staleDraft={Boolean(r.outcome_analysis&&oldRevision(r.outcome_analysis,currentRevision))} onChart={r.snapshot_id?()=>onChart('analysis','5m'):undefined}/>}
   {r.analysis_history_error&&<p role="status">{r.analysis_history_error}</p>}
   {!['CURRENT','FROZEN'].includes(r.market_status)&&<p role="status">{r.message||'行情尚未就緒，無法判讀完整盤面。'}</p>}
