@@ -31,7 +31,7 @@ test('broker account displays position and closed-deal price returns without inv
  assert.match(position,/價格報酬率 \+0.2500%/);
  const records=structuredClone(activity);Object.assign(records.broker_deals.items[0],{price_return_pct:'-0.1250',position_entry_price:'4005'});
  const history=renderToStaticMarkup(createElement(BrokerAccountView,{market:current,activity:records,tab:'history'}));
- assert.match(history,/-0.1250%/);assert.match(history,/原進場 4005/);assert.match(history,/價格報酬率（未扣成本）/);
+ assert.match(history,/-0.1250%/);assert.match(history,/原進場 4005/);assert.match(history,/報酬率（含槓桿，未扣成本）/);assert.match(history,/進場保證金（以目前帳戶槓桿推算/);
  assert.doesNotMatch(history,/保證金報酬率/);
 });
 

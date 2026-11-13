@@ -29,6 +29,12 @@ enable manually confirmed orders with a required stop. Revalidate account,
 version, quote and risk at confirmation; preserve idempotency and durable UNKNOWN
 protection. LIVE limit close stays disabled. Read docs/PEPPERSTONE_LIVE.md for
 LIVE work. Only the account owner confirms actual orders; setup/tests use mocks.
+Chat may turn close/cancel/protection/order requests into confirmation cards for
+DEMO and LIVE; the user's click runs the existing confirm path, never the model.
+Models may receive de-identified position numbers (no account id/key). History
+may be called 「歷史勝率」 only with its sample count; never a guarantee or a
+probability for this trade. News questions may use the CLIs' web search only;
+cited numbers must be re-checked against the fetched source by the backend.
 
 For publication, read DATA_POLICY.md and use scripts/package_local.py. Do not
 git add the entire research workspace. Preserve .env*, private/, auth stores,

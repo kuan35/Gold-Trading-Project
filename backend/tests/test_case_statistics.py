@@ -52,3 +52,16 @@ def test_cited_historical_win_rate_is_allowed_but_cannot_be_called_this_trades_p
     assert '50.00%' in result[0]['text']
     with pytest.raises(ValueError):
         render_sections([dict(title='預測',text='本次勝率為{{pool_win_rate}}%。',fact_ids=[fact['id']])],[fact])
+
+
+def test_history_win_rate_always_carries_its_sample_and_range():
+    # 2026-11-12 user decision: call it 「歷史勝率」 with the count, never a forecast.
+    from backend.case_statistics import aggregate_fact
+    base = dict(total=6, known_results=6, wins=4, unknown_results=0, win_rate_pct='66.7', price_results_count=6,
+                mean_price_return_pct='0.1', mean_move_per_oz='1.0', pnl_by_currency=[], unknown_currency_results=0)
+    fact = aggregate_fact(base)
+    assert '歷史勝率{{pool_win_rate}}%' in fact['text'] and '{{pool_known}}筆中{{pool_wins}}筆獲利' in fact['text']
+    assert fact['values']['pool_sample_state'] == '樣本少於10筆，只供參考'
+    assert (fact['values']['pool_win_low'], fact['values']['pool_win_high']) == ('30.0', '90.3')
+    big = aggregate_fact(dict(base, known_results=40, wins=20, win_rate_pct='50.0'))
+    assert big['values']['pool_sample_state'] == '樣本數足夠計算區間'

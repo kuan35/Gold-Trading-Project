@@ -504,3 +504,17 @@ body.ag-resizing iframe,body.ag-resizing canvas{pointer-events:none}
 @media(max-width:600px){.ag-head-tools{gap:5px}.ag-head-tools>.ag-ghost{font-size:12px;padding:7px}.ticket-risk-summary dd{font-size:16px}.trading-tools-panel{font-size:15px}}
 
 .pd-view-replay .terminal:has(.history-browser)>.source-strip{display:none}
+/* 2026-11-12 chat confirmation card for close / cancel / protection requests */
+.ag-action-card{align-self:stretch;display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;border:1px solid rgba(245,196,107,.32);background:rgba(245,196,107,.06);color:var(--ink)}
+.ag-action-card header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ag-action-card ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ag-action-row{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04)}
+.ag-action-row p{margin:0;line-height:1.5}
+.ag-action-row button,.ag-action-buttons button{align-self:flex-start;border-radius:999px;padding:6px 14px;cursor:pointer}
+.ag-action-buttons{display:flex;gap:8px;flex-wrap:wrap}
+.ag-action-confirm{background:rgba(245,196,107,.18);border:1px solid rgba(245,196,107,.55);color:var(--gold-1);font-weight:600}
+.ag-env{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.2)}
+.ag-env-live{border-color:rgba(255,99,99,.6);color:#ff8f8f;font-weight:600}
+/* 2026-11-12: the drawer body has top padding, so content scrolled through a
+   thin band above the sticky tools tabs; mask that band with the tab colour. */
+.trading-tools-panel .tabs::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:16px;background:var(--bg,#10151c);pointer-events:none}

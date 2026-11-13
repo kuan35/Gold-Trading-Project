@@ -131,3 +131,13 @@ def test_a_second_request_waits_for_the_running_analysis_instead_of_failing(monk
     monkeypatch.setenv('GOLD_LLM_QUEUE_SECONDS','0.2')
     with claude_code.SLOT:
         assert claude_code.complete('s','q')['status']=='busy'
+
+
+def test_research_mode_enables_only_web_tools_and_more_turns():
+    # 2026-11-12 user approval: news questions may search the web; nothing else.
+    from backend.claude_code import safe_flags
+    plain, web = safe_flags(), safe_flags(web=True)
+    assert plain[plain.index('--tools') + 1] == ''
+    assert web[web.index('--tools') + 1] == 'WebSearch,WebFetch'
+    assert web[web.index('--allowedTools') + 1] == 'WebSearch,WebFetch'
+    assert 'mcp__*' in web and '--safe-mode' in web

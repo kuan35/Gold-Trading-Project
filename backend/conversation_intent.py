@@ -140,6 +140,33 @@ def _negated_side(text: str) -> bool:
                           r'(?:做|接|追|放|開|加)?\s*(?:多|空|買|賣|buy|sell|long|short)', plain))
 
 
+_HOLDING = r'空單|多單|持倉|部位|倉位|這筆單|我的單'
+_PROTECT_LEVEL = r'\s*(?:移到|移至|改成|改為|改到|調到|調整到|設在|設為|設到|設|改|到|:|=)?\s*(' + _NUMBER + ')'
+
+
+def _account_action(text: str) -> dict | None:
+    """Parse an imperative account action; targets are resolved on screen."""
+    held = [side for side, word in (('BUY', '多單'), ('SELL', '空單')) if word in text]
+    side = held[0] if len(held) == 1 else None
+    if re.search(_HOLDING, text) and re.search(r'停損|止損|停利|止盈|(?<![a-z])(?:sl|tp)(?![a-z])', text):
+        levels = {}
+        for field, label in (('sl', r'停損|止損|(?<![a-z])sl(?![a-z])'), ('tp', r'停利|止盈|(?<![a-z])tp(?![a-z])')):
+            found = re.findall('(?:' + label + ')' + _PROTECT_LEVEL, text)
+            if len(set(found)) == 1 and _positive_string(found[0]):
+                levels[field] = _positive_string(found[0])
+        if levels:
+            return dict(kind='PROTECT', side=side, price=None, all=False, partial=False, **levels)
+        return None
+    if re.search(r'撤單|撤掉|撤銷|刪掉掛單|取消(?:既有|券商|這張|這筆|全部|所有)?(?:\S{0,6})?(?:掛單|委託|訂單)', text):
+        prices = re.findall(_NUMBER, text)
+        return dict(kind='CANCEL', side=side, price=_positive_string(prices[0]) if len(prices) == 1 else None,
+                    all=bool(re.search(r'全部|所有', text)), partial=False)
+    if re.search(r'平倉|平掉|出場|砍掉|砍單|全平|平一半|平半|減碼', text):
+        return dict(kind='CLOSE', side=side, price=None, all=bool(re.search(r'全部|全平|所有', text)),
+                    partial=bool(re.search(r'一半|部分|平半|減碼', text)))
+    return None
+
+
 def _missing(fields: dict) -> list[str]:
     missing = [key for key in ('side', 'lot', 'order_type') if fields.get(key) in (None, '')]
     if fields.get('order_type') == 'LIMIT' and fields.get('limit_price') in (None, ''):
@@ -161,17 +188,25 @@ def interpret_message(message: str, draft: dict | None = None,
     previous_side = analysis_side if analysis_side in ('BUY', 'SELL') else None
 
     def result(intent: str, *, side=None, patch=None, proposal=None,
-               explanation='', missing=None, focus=None) -> dict:
+               explanation='', missing=None, focus=None, action=None) -> dict:
         return dict(intent=intent, analysis_side=side, patch=patch or {},
                     proposal=proposal or {}, message=explanation,
-                    missing_fields=missing or [], focus=focus)
+                    missing_fields=missing or [], focus=focus, action=action)
 
     if not text:
         return result('CLARIFY', explanation='請說明要分析的盤面或要準備的委託。')
     educational = bool(re.search(r'如何|怎麼|是什麼|意思|教我|流程', text))
-    unsupported = bool(re.search(r'平倉|撤單|(?:取消|撤銷)(?:既有|券商|這張|這筆|全部)?(?:委託|訂單)|實盤|真實資金', text))
-    if unsupported and not educational:
-        return result('UNSUPPORTED', explanation='對話不執行平倉、撤單或真實資金交易；請使用既有操作入口。')
+    if re.search(r'實盤|真實資金', text) and not educational:
+        return result('UNSUPPORTED', explanation='要用真實資金請先在畫面上方切換到 LIVE，再說要下的單；系統會產生確認卡由你按確認。')
+    # 2026-11-12: imperative close/cancel/protect requests become a card the
+    # user confirms; questions about them stay discussion.
+    asking = bool(re.search(r'要不要|該不該|能不能|可不可以|會怎樣|會不會|是否|應該|建議|什麼時候|何時|為什麼|嗎|呢|[?？]', text))
+    narrated = bool(re.search(r'(?:已經|已|剛剛|剛)\S{0,4}(?:平倉|出場|撤單)|(?:平倉|出場|撤單)了', text))
+    action = None if educational or asking or narrated else _account_action(text)
+    if action:
+        labels = {'CLOSE': '平倉', 'CANCEL': '取消掛單', 'PROTECT': '修改停損停利'}
+        return result('ACCOUNT_ACTION', action=action,
+                      explanation=f'已準備{labels[action["kind"]]}確認卡；按確認前不會送出。')
     sides = _sides(text)
     prepare = bool(re.search(r'準備|建立|新增|開一張|下單|幫我(?:買進|買入|賣出)|\bprepare\b|\bcreate\b', text))
     edit = bool(re.search(r'改成|改為|改做|修改|調整|設為|設定|清空|清除|移除|刪除|取消(?:sl|tp|停損|停利)', text))

@@ -462,3 +462,11 @@ Results retain the standard case response, add `retrieval_method`, `hour_path_ra
 - `POST /api/assistant/live-chat`：`side` 改為可省略；省略且 `include_cases=true` 時預設 `advice_mode=COMPARE`，有 `side` 時預設 `SIDE`。後端以同一解析器讀問句：問句方向優先於 `side`，`focus=COMPARE` 時用 COMPARE。問句自帶點位時，後端另建只用於本次分析的計畫副本（`plan_source:'MESSAGE'`、`plan_notes`），委託表單與後端草稿不變；未給單型時依同快照報價判斷掛單（LIMIT）或觸價進場（內部 `STOP`，只用於試算）；未給手數時用券商最小手數並揭露。
 - `trade_advice.costs` 新增 `source:'CONFIGURED'|'QUOTE_SPREAD'`。未設定 `GOLD_ADVICE_*` 時，基準＝同快照點差、較高＝2×點差＋0.10 USD/oz，並標示為估算。
 - `case_comparison` 新增 `near_cases`（最多3筆，`ref` 為近似甲／乙／丙、`metrics`、`failed_checks`、`event`、`tail_direction`），只在沒有案例通過時出現；不計入 `counts.passed`、歷史結果分布或建議。檢索結果同步新增 `near_cases`（`candidate_tier:'near_miss'`、`context_check.passed=false`）。新增 fact `history.near`。定義見 `docs/similarity_definition_20261112.md`。
+
+2026-11-12 Agent 交易台擴充（設計 `docs/superpowers/specs/2026-11-12-agent-trading-desk-design.md`，於本機研究工作區）：
+- `POST /api/assistant/interpret` 新增 `intent:'ACCOUNT_ACTION'` 與 `action:{kind:'CLOSE'|'CANCEL'|'PROTECT',side:'BUY'|'SELL'|null,price:string|null,all:boolean,partial:boolean,sl?:string,tp?:string}`。只有祈使句（「平倉空單」「撤掉3890的掛單」「空單停損移到3940」）產生；問句（「要不要平倉」）仍是 DISCUSS。前端依同一帳戶快照解析目標，使用者先按「檢查」才呼叫既有 close-draft／cancel-draft／protection-draft，再按「確認」才走既有 confirm（防重送 key）；模型無法觸發。部分平倉目前只提示「只能整筆平倉」。「實盤／真實資金」字眼回 UNSUPPORTED，請改切換 LIVE 環境。
+- live-chat（DEMO 與 LIVE）在行情有效時加入去識別化持倉事實：`position.summary`、`position.N`（方向、手數、進場價、平倉價、浮動盈虧、停損停利、觸及停損損益、距停損、持有時間）、`position.pendingN`；不含帳號、account key、末四碼、部位編號。問持倉時全數提供，其他問題在有持倉時只附摘要。
+- `history.aggregate` 改稱「歷史勝率」，附 `pool_known`／`pool_wins`、Wilson 區間 `pool_win_low`／`pool_win_high`（`pool_ci_level`=95）及 `pool_sample_state`（少於 10 筆註明）。
+- gold-chat：新聞或「公布值／最新」類問題且供應者為 claude_code／codex 時，先以 CLI 網路搜尋（Claude 只開 WebSearch、WebFetch；Codex 只開 web_search）產生附來源段落；後端自行抓取引用網址（https、非私網、2MB、10 秒），段落中每個數字須出現在引用頁面，否則移除。成功時 `analysis_mode:'web_research'`、`web_sources:string[]`；失敗時 `web_research_status` 說明原因並回到原官方排程回答。
+- 新 fact `macro.data`：BLS 公布值（CPI 月增／年增、核心 CPI 月增、非農增減、失業率；無 `BLS_API_KEY` 用 v1，快取 6 小時）。只在問題提到 CPI／通膨／非農／就業／失業／PCE／數據／公布時加入 gold-chat 或含總經的 live-chat；不是市場預期。
+- 回覆保存新增 `attempts`、`section_rejections`、`web_research_status`、`web_sources`。

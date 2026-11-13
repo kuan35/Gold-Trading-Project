@@ -18,3 +18,16 @@ export function AccountZeroEstimate({value,pending=false}:{value?:AccountZero|nu
   <details><summary>歸零情境計算依據</summary><p>{value.basis}</p>{value.reference_bid_price&&<p>成交情境參考可賣出價 {value.reference_bid_price} · 淨曝險 {value.net_quantity_oz} 盎司</p>}</details>
  </section>;
 }
+
+// 2026-11-12: closed deals carry realized P/L but no margin, so the leveraged
+// return is estimated from entry price x ounces / current account leverage.
+export function closedMarginReturn(deal:{role?:string;status?:string;lot?:string|null;position_entry_price?:string|null;realized_gross_pnl?:string|null},
+ leverage:string|null|undefined,lotSizeCents:number|null|undefined):string|null{
+ try{
+  if(deal.role!=='CLOSE'||!['FILLED','PARTIALLY_FILLED'].includes(deal.status??'')||!deal.lot||!deal.position_entry_price||!deal.realized_gross_pnl||!leverage||!lotSizeCents)return null;
+  const lev=new Decimal(leverage),ounces=new Decimal(deal.lot).times(lotSizeCents).div(100),entry=new Decimal(deal.position_entry_price);
+  if(!lev.isFinite()||lev.lte(0)||ounces.lte(0)||entry.lte(0))return null;
+  const pct=new Decimal(deal.realized_gross_pnl).div(entry.times(ounces).div(lev)).times(100);
+  return (pct.gt(0)?'+':'')+pct.toFixed(2)+'%';
+ }catch{return null;}
+}

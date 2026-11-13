@@ -45,10 +45,13 @@ def environment():
     return env
 
 
-def safe_flags():
+def safe_flags(*,web=False):
     # safe-mode preserves official authentication while disabling project and
     # user customizations; bare mode instead requires API authentication.
-    return ['--safe-mode','--tools','','--disallowedTools','mcp__*',
+    # 2026-11-12: research mode (news questions) may use web search/fetch only;
+    # no shell, file, MCP or order tools exist in either mode.
+    tools=['--tools','WebSearch,WebFetch','--allowedTools','WebSearch,WebFetch'] if web else ['--tools','']
+    return ['--safe-mode',*tools,'--disallowedTools','mcp__*',
       '--strict-mcp-config','--mcp-config','{"mcpServers":{}}',
       '--setting-sources','','--settings','{"disableAllHooks":true}',
       '--disable-slash-commands']
@@ -137,7 +140,7 @@ def json_object_text(text):
     return text[start:end]
 
 
-def complete(system,prompt,*,json_output=False,model=None,effort=None):
+def complete(system,prompt,*,json_output=False,model=None,effort=None,web=False):
     model=(model or os.getenv('GOLD_CLAUDE_MODEL','sonnet')).strip()
     effort=(effort or os.getenv('GOLD_CLAUDE_EFFORT','medium')).strip()
     result=dict(status='provider_error',text=None,model=model,requested_effort=effort,provider='claude_code')
@@ -151,8 +154,8 @@ def complete(system,prompt,*,json_output=False,model=None,effort=None):
     if not acquire_slot(SLOT):return dict(result,status='busy')
     try:
         with tempfile.TemporaryDirectory(prefix='gold-desk-claude-') as cwd:
-            argv=cmd+safe_flags()+['-p','--output-format','json','--no-session-persistence',
-                '--max-turns','1','--model',model,'--effort',effort,'--system-prompt',system+('\n只回覆 JSON 物件，不要 Markdown。' if json_output else '')]
+            argv=cmd+safe_flags(web=web)+['-p','--output-format','json','--no-session-persistence',
+                '--max-turns','12' if web else '1','--model',model,'--effort',effort,'--system-prompt',system+('\n只回覆 JSON 物件，不要 Markdown。' if json_output else '')]
             process=subprocess.Popen(argv,**process_options(cwd))
             try:stdout,stderr=process.communicate(input=prompt,timeout=timeout)
             except subprocess.TimeoutExpired:

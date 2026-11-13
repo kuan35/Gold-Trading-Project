@@ -45,6 +45,8 @@ from .analysis_snapshots import SnapshotStore
 from .analysis_history import AnalysisHistory
 from .forward_outcomes import HistoricalOutcomeStore
 from .conversation_intent import interpret_message
+from .position_facts import position_facts
+from .macro_data import MacroData,wants_data
 from .macro_calendar import MacroCalendar
 from .macro_assistant import answer as gold_answer,augment_bundle,select_context
 from .macro_knowledge import question_kind
@@ -69,6 +71,7 @@ analysis_history=AnalysisHistory(ROOT/'private'/'analysis_history')
 case_forward_store=HistoricalOutcomeStore(CASE_DATA_ROOT)
 case_execution_store=ExecutionStore(CASE_DATA_ROOT)
 macro_calendar=MacroCalendar(ROOT/'private'/'macro')
+macro_data=MacroData(ROOT/'private'/'macro')
 trade_plans=TradePlanStore(ROOT/'private'/'trade_plans.sqlite')
 trade_alerts=LocalAlerts(ROOT/'private'/'trade_alerts.sqlite')
 alert_monitor=AlertMonitor(trade_alerts,lambda:demo_market_stream.query_snapshot() if trade_alerts.has_active() else {})
@@ -1143,7 +1146,11 @@ def _answer_market_chat(snapshot,body):
     advice_draft=dict(draft,order_type='LIMIT') if draft and draft.get('order_type')=='STOP' else draft
     advice=_frozen_trade_advice(snapshot,query,analysis_side if mode=='SIDE' else None,advice_draft,now) if mode else None
     bundle=prepare_analysis(snapshot,analysis_side,retrieval,query,profiles=getattr(engine.cases,'candidate_profiles',{}),now=now,operation_sources=_analysis_operation_sources(retrieval),draft=draft,input_revision=body.input_revision,forward_store=case_forward_store,execution_store=case_execution_store,advice=advice)
-    if macro is not None:bundle=augment_bundle(bundle,macro)
+    if macro is not None:
+        bundle=augment_bundle(bundle,macro)
+        if wants_data(body.message):bundle['context']['facts'].append(macro_data.fact())
+    # De-identified open positions of this same environment (no account ids).
+    if bundle['context'].get('status')=='CURRENT':bundle['context']['facts'].extend(position_facts(snapshot,now=now))
     saved=analysis_snapshots.put(bundle)
     reply=respond_context(saved['context'],body.message,enabled=body.llm_enabled,previous_questions=body.previous_questions,conversation_id=body.conversation_id,conversation=[row.model_dump() for row in body.conversation],**_model_options(body))
     return JSONResponse(content=_save_analysis_reply(reply,saved),
@@ -1162,7 +1169,8 @@ def gold_chat(request:Request,body:GoldChatInput):
     kind=question_kind(body.message)
     if kind is None:raise HTTPException(400,'此入口用於黃金知識與事件討論；明確委託請沿草稿確認流程。')
     snapshot=macro_calendar.snapshot(refresh=True) if kind!='knowledge' else None
-    reply=gold_answer(body.message,kind,snapshot,enabled=body.llm_enabled,conversation_id=body.conversation_id,conversation=[r.model_dump() for r in body.conversation],**_model_options(body))
+    data=macro_data.fact() if wants_data(body.message) else None
+    reply=gold_answer(body.message,kind,snapshot,enabled=body.llm_enabled,conversation_id=body.conversation_id,conversation=[r.model_dump() for r in body.conversation],data_fact=data,**_model_options(body))
     return JSONResponse(content=_save_analysis_reply(reply),headers={'Cache-Control':'no-store'})
 
 

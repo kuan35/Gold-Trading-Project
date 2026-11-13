@@ -28,17 +28,20 @@ import DeskAccountTray from './DeskAccountTray';
 import AssistantControl,{useAssistantSettings} from './AssistantControl';
 import {buildDialogueMemory} from './dialogueMemory';
 import {adviceMode,adviceSide,riskBudgetFields,type AdviceMode,type RiskBudget} from './tradeAdvice';
+import ChatActionCard from './ChatActionCard';
+import type {AccountAction} from './accountActions';
 type TicketOrigin='inline'|'side';
 const cancelledDraftAnalysis={agentPending:false,noteImportant:true,note:'這次助手分析已取消。請用目前欄位重新檢查委託。'};
-type Interpretation={intent:string;analysis_side:Side|null;patch:InputPatch;proposal:InputPatch;message:string;missing_fields:string[];input_revision:number;focus?:'COMPARE'|null};
-type Turn={id:number;question:string;at?:string;note?:string;noteImportant?:boolean;agentPending?:boolean;reply?:MarketReply;proposal?:InputPatch;proposalRevision?:number;error?:string;record?:ArchiveTurn};
+type Interpretation={intent:string;analysis_side:Side|null;patch:InputPatch;proposal:InputPatch;message:string;missing_fields:string[];input_revision:number;focus?:'COMPARE'|null;action?:AccountAction|null};
+type Turn={id:number;question:string;at?:string;action?:AccountAction;note?:string;noteImportant?:boolean;agentPending?:boolean;reply?:MarketReply;proposal?:InputPatch;proposalRevision?:number;error?:string;record?:ArchiveTurn};
 type TurnActions={chart:(reply:MarketReply,mode:'analysis'|'cases',period?:'5m'|'15m'|'1h',selection?:ComparisonSelection)=>void;apply:(turn:Turn)=>void};
-const TurnContent=memo(function TurnContent({turn:t,light,revision,locked,actions}:{turn:Turn;light:boolean;revision:number;locked:boolean;actions:RefObject<TurnActions>}){
+const TurnContent=memo(function TurnContent({turn:t,light,revision,locked,actions,market,environment}:{turn:Turn;light:boolean;revision:number;locked:boolean;actions:RefObject<TurnActions>;market:DemoMarket|null;environment:'demo'|'live'}){
  const answer=t.reply&&<AgentAnswer reply={t.reply} question={t.question} light={light} currentRevision={revision} onChart={(...args)=>actions.current.chart(t.reply!,...args)}/>;
  return <><div className="ag-user"><p>{t.question}</p></div>
   {t.record&&<ArchivedConversationReply record={t.record} light={light} onChart={(...args)=>actions.current.chart(...args)}/>}
   {t.reply?.trade_advice&&answer}
   {t.note&&(t.noteImportant||!t.reply)&&<p className="ag-note">{t.note}</p>}
+  {t.action&&<ChatActionCard action={t.action} market={market} environment={environment}/>}
   {t.agentPending&&<p className="ag-note" role="status">助手正在解讀這份固定草稿快照…</p>}
   {t.proposal&&<button type="button" className="ag-apply" disabled={locked||revision!==t.proposalRevision} onClick={()=>actions.current.apply(t)}>套用到草稿{revision!==t.proposalRevision?'（欄位已更新，請重新討論）':''}</button>}
   {!t.reply?.trade_advice&&answer}
@@ -185,6 +188,8 @@ export default function ConversationWorkspace({market,light,visible,onHistory,on
    const interpretation=await post<Interpretation>('/assistant/interpret',{message:question,draft:initialInput,analysis_side:forcedSide??initialSide,input_revision:sentRevision});
    if(requests.current.get(origin)!==controller)return;
    const switched=activeThread.current!==origin,stale=switched||!acceptRevision(interpretation.input_revision,revisionRef.current);
+   // Close/cancel/protect requests become a card; nothing is sent until the user clicks.
+   if(!switched&&interpretation.intent==='ACCOUNT_ACTION'&&interpretation.action){receive({action:interpretation.action,note:interpretation.message,noteImportant:true});return;}
    const before=initialInput;
    if(!stale&&Object.keys(interpretation.patch).length){patch(interpretation.patch);analysisInput={...inputRef.current};analysisRevision=revisionRef.current;}
    const staleNote=switched?'已切換對話，本次沒有自動修改委託。':'欄位已在解析期間變更，本次沒有套用文字修改。';
@@ -292,7 +297,7 @@ export default function ConversationWorkspace({market,light,visible,onHistory,on
        <button type="button" aria-expanded={chooseCaseSide} onClick={()=>setChooseCaseSide(v=>!v)}><strong>找相似案例</strong><span>先選要比較做多還是做空</span></button>
        <button type="button" onClick={prepareTicket}><strong>準備一筆委託</strong><span>在右側填寫方向、單型與手數</span></button>
       </div>{chooseCaseSide&&<div className="ag-case-direction" role="group" aria-label="選擇案例比較方向"><p>只用於查案例，不更改委託草稿。</p>{(['BUY','SELL'] as const).map(side=><button type="button" key={side} onClick={()=>{setChooseCaseSide(false);void send(side==='BUY'?'如果做多，有類似案例嗎？':'如果做空，有類似案例嗎？',side);}}>{side==='BUY'?'比較做多案例':'比較做空案例'}</button>)}</div>}</div>}
-      {turns.map((t,i)=><div key={t.id} ref={i===turns.length-1?lastTurn:undefined} className="ag-turn"><TurnContent turn={t} light={light} revision={revision} locked={locked} actions={turnActions}/></div>)}
+      {turns.map((t,i)=><div key={t.id} ref={i===turns.length-1?lastTurn:undefined} className="ag-turn"><TurnContent turn={t} light={light} revision={revision} locked={locked} actions={turnActions} market={t.action?market:null} environment={environment}/></div>)}
       {busy&&<div className="ag-thinking" role="status"><AgentOrb busy size={28}/><p>正在整理這次盤面、案例與回覆…</p><button type="button" onClick={()=>requests.current.get(threadId)?.abort('user')}>停止回覆</button></div>}
       {chart&&<div className="ag-chart-evidence"><ConversationCharts key={chart.id+chart.mode+chart.period+JSON.stringify(chart.selection)} selection={chart.selection} initialPeriod={chart.period} analysisRef={chart.analysis_ref} reference={input} onViewChange={view=>{if(currentChart.current)rememberChart({...currentChart.current,...view},false);}} snapshotId={chart.id} mode={chart.mode} light={light} onClose={()=>{rememberChart(null);chartTrigger.current?.focus();}}/></div>}
      </div>

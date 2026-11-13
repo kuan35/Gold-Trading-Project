@@ -6,7 +6,7 @@ export default function CasePerformance({data:d}:{data:CasePerformanceData}){
  return <section className="ag-case-preview" aria-label="歷史相似案例整體表現"><strong>歷史案例整體表現</strong>
   <p>全部 {d.total} 組相似案例 · 每組取一筆代表原單</p>
   <dl className="cw-operation-values">
-   <div><dt>歷史獲利比例</dt><dd>{pct(d.win_rate_pct)} <small>（{d.wins}／{d.known_results}筆）</small></dd></div>
+   <div><dt>歷史勝率</dt><dd>{pct(d.win_rate_pct)} <small>（{d.known_results} 筆中 {d.wins} 筆獲利{d.known_results>0&&d.known_results<10?'，樣本少只供參考':''}）</small></dd></div>
    <div><dt>平均價格報酬</dt><dd>{pct(d.mean_price_return_pct)} <small>（未扣成本）</small></dd></div>
    <div><dt>平均每盎司價差</dt><dd>{d.mean_move_per_oz??'資料不足'} USD/oz</dd></div>
    {d.pnl_by_currency.map(row=><div key={row.currency}><dt>平均單筆損益</dt><dd>{row.mean_pnl} {row.currency} <small>（{row.count}筆）</small></dd></div>)}

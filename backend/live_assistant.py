@@ -9,6 +9,7 @@ from .technical import analyze_native
 from .case_context import build_case_context
 from .dialogue_memory import dialogue_history,mask_context_text
 from .trade_advice import SIGNALS
+from .position_facts import asks_about_positions
 
 SPANS={'5m':300,'15m':900,'1h':3600}
 LABELS={'5m':'五分鐘','15m':'十五分鐘','1h':'一小時'}
@@ -40,6 +41,8 @@ LIVE_SYSTEM+='''\n量能使用券商原生已收棒tick量與前期均量，是�
 LIVE_SYSTEM+='''\nhistory.outcome是已選案例的事後固定觀察，不是檢索條件或未來預測；不要將它說成交易員實際持倉損益、整個匹配池分布或新單勝率。最大逆向情境損失是未套停損退出的完整路徑，不可說成停損後一定損失。draft.risk只算新增本筆，不含既有倉位；限價情境假設已成交，不能稱會觸價成交。若同根棒碰SL/TP，先後未知；缺資料不補零。只引用已提供token與程式狀態，不自行計算、不建議放寬停損或增加手數。沒有案例時仍說明盤面與可用草稿風險。'''
 
 
+LIVE_SYSTEM+='''\nposition.*是使用者此帳戶（DEMO或LIVE）目前的黃金持倉與掛單。問持倉、出場、減碼或加碼時，第一段先給續抱、減碼或出場的看法與理由，再引用浮動盈虧、觸及停損的損益與距停損的token；沒有持倉就直說。你不能平倉或改單，使用者可在對話說「平倉空單」「停損移到某價」由系統產生確認卡，由使用者本人按確認。'''
+LIVE_SYSTEM+='''\n可以把history.aggregate的pool_win_rate稱為「歷史勝率」，但同一句要寫出{{pool_known}}筆中{{pool_wins}}筆獲利；樣本少時照實說只供參考。它是過去的結果，不能說成這次的勝率、獲利機率或保證。'''
 LIVE_SYSTEM+='''\n兩個週期判讀相同時只寫一次（例如「五分鐘與一小時都是{{f5_bias}}」），不要把同一意思的token並列兩次；只寫中文，不夾英文單字。\n回答編排：第一段直接回答這次問句，用日常語言概括支持與相反依據；接著只選與問題最相關的事實。不要用Bid/Ask、時間戳或整段均線數值當開場，不為填滿格式列出所有指標。問支撐壓力就先解釋價位參考；問動能才展開RSI/MACD。沒有問總經時不加入泛泛消息聲明；有macro事實且問總經才說明事件與黃金的條件式關係。二至三個短段落即可，每段一至三句；數值仍必須用原token。維持已有資料缺漏及來源區別；不要重複制式聲明。'''
 
 # An editorial summary of Trader_Strategy_QA.pdf, Q7–Q13 (pp. 2–3).
@@ -166,6 +169,10 @@ def relevant_ids(context,question):
     ids.extend(i for i in by_id if i.startswith('history.'))
     ids.extend(i for i in by_id if i.startswith('draft.'))
     ids.extend(i for i in by_id if i.startswith('macro.'))
+    # Open positions: full detail when asked, otherwise one summary line.
+    positions=[i for i in by_id if i.startswith('position.')]
+    if positions and asks_about_positions(question):ids.extend(positions)
+    elif by_id.get('position.summary',{}).get('values',{}).get('pos_count') not in (None,'0'):ids.append('position.summary')
     # Keep pre-entry case evidence beside outcomes, including for a draft
     # without trade_advice. Otherwise outcome questions silently lose shape.
     return [i for i in ids if i in by_id]
@@ -185,7 +192,7 @@ def fallback_sections(context,question):
     ids=relevant_ids(context,question)
     groups={}
     for i in ids:groups.setdefault(i if i.startswith(('history.case','history.trade','history.aggregate','history.shape','history.query_shape','macro.')) else i.split('.')[0],[]).append(i)
-    return [dict(title='消息與黃金的情境關聯' if key.startswith('macro.') else '目前報價' if key=='quote' else '資料範圍' if key=='limits' else '歷史案例判定' if key=='history' else '本筆草稿風險' if key=='draft' else '歷史案例整體表現' if key=='history.aggregate' else '進場前形態比較' if key.startswith('history.shape_comparison') else '進場前固定形態' if key.startswith(('history.shape','history.query_shape')) else '歷史交易操作' if key.startswith('history.trade') else '歷史案例'+'甲乙丙丁戊'[int(key[-1])-1] if key.startswith('history.case') else LABELS[{'f5':'5m','f15':'15m','f1':'1h'}[key]],
+    return [dict(title='目前持倉' if key=='position' else '消息與黃金的情境關聯' if key.startswith('macro.') else '目前報價' if key=='quote' else '資料範圍' if key=='limits' else '歷史案例判定' if key=='history' else '本筆草稿風險' if key=='draft' else '歷史案例整體表現' if key=='history.aggregate' else '進場前形態比較' if key.startswith('history.shape_comparison') else '進場前固定形態' if key.startswith(('history.shape','history.query_shape')) else '歷史交易操作' if key.startswith('history.trade') else '歷史案例'+'甲乙丙丁戊'[int(key[-1])-1] if key.startswith('history.case') else LABELS[{'f5':'5m','f15':'15m','f1':'1h'}[key]],
         text='\n'.join(by_id[i]['text'] for i in members),fact_ids=members) for key,members in groups.items()]
 
 

@@ -52,3 +52,44 @@ def test_cli_notice_items_are_ignored_but_real_tools_and_failures_are_not():
  assert c.parse_output('\n'.join([notice,answer,'{"type":"turn.failed"}']),True)[0]=='provider_error'
  two=json.dumps({'type':'item.completed','item':{'type':'agent_message','text':'{"a":1} {"b":2}'}})
  assert c.parse_output('\n'.join([two,done]),True)[0]=='invalid_response'
+
+
+def test_research_mode_only_turns_on_web_search():
+    from backend import codex_local
+    assert 'web_search="disabled"' in codex_local.restrictions()
+    web = codex_local.restrictions(web=True)
+    assert 'web_search="live"' in web and 'web_search="disabled"' not in web
+    assert 'features.shell_tool=false' in web
+
+
+def test_web_search_items_are_allowed_only_in_research_mode():
+    import json
+    from backend.codex_local import parse_output
+    rows = [dict(type='item.completed', item=dict(type='web_search', query='gold')),
+            dict(type='item.completed', item=dict(type='agent_message', text='{"sections":[]}')),
+            dict(type='turn.completed')]
+    out = '\n'.join(json.dumps(r) for r in rows)
+    assert parse_output(out, True)[0] == 'tool_use_rejected'
+    assert parse_output(out, True, web=True) == ('ok', '{"sections":[]}')
+
+
+def test_research_mode_passes_the_top_level_search_flag_before_exec():
+    from backend.codex_local import exec_flags
+    assert exec_flags('s')[0] == 'exec' and '--search' not in exec_flags('s')
+    web = exec_flags('s', web=True)
+    assert web[:2] == ['--search', 'exec']
+
+
+def test_research_mode_keeps_only_the_search_host_and_reads_the_final_message():
+    import json
+    from backend import codex_local
+    web = codex_local.restrictions(web=True)
+    assert 'features.code_mode_host=false' not in web and 'features.code_mode=false' in web
+    assert 'features.code_mode_host=false' in codex_local.restrictions()
+    rows = [dict(type='item.completed', item=dict(type='agent_message', text='我去查一下。')),
+            dict(type='item.completed', item=dict(type='web_search', query='fed')),
+            dict(type='item.completed', item=dict(type='agent_message', text='{"sections":[]}')),
+            dict(type='turn.completed')]
+    out = '\n'.join(json.dumps(r) for r in rows)
+    assert codex_local.parse_output(out, True, web=True) == ('ok', '{"sections":[]}')
+    assert codex_local.parse_output(out, True)[0] == 'tool_use_rejected'

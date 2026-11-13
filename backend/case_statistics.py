@@ -1,5 +1,6 @@
 """Descriptive results of the complete admitted, deduplicated case pool."""
 from collections import defaultdict
+import math
 from decimal import Decimal,InvalidOperation
 import re
 from .trade_result import trade_result
@@ -43,6 +44,13 @@ def summarize_original_trades(rows):
         return_basis='DIRECTION_ADJUSTED_PRICE_BEFORE_FEES')
 
 
+def wilson(wins,total,z=1.96):
+    """95% Wilson score interval in percent, one decimal; a description of the past only."""
+    p=wins/total;d=1+z*z/total
+    centre=(p+z*z/(2*total))/d;half=z*math.sqrt(p*(1-p)/total+z*z/(4*total*total))/d
+    return f'{max(0.0,centre-half)*100:.1f}',f'{min(1.0,centre+half)*100:.1f}'
+
+
 def aggregate_fact(summary):
     values=dict(pool_total=str(summary['total']),pool_known=str(summary['known_results']),
         pool_wins=str(summary['wins']),pool_unknown=str(summary['unknown_results']),
@@ -51,8 +59,13 @@ def aggregate_fact(summary):
     r=amount(summary['mean_price_return_pct'])
     values['pool_return_state']='平均價格報酬為正' if r is not None and r>0 else '平均價格報酬為負' if r is not None and r<0 else '平均價格報酬為零' if r is not None else '平均價格報酬未知'
     text='全部符合的相似案例{{pool_total}}組，每組取一筆代表原單。'
-    text+=('有效報表損益{{pool_known}}筆中{{pool_wins}}筆獲利，歷史獲利比例{{pool_win_rate}}%；另{{pool_unknown}}筆缺損益。'
-           if summary['known_results'] else '缺少有效報表損益，無法計算歷史獲利比例。')
+    # 2026-11-12: 「歷史勝率」 always travels with its count and a 95% Wilson range.
+    if summary['known_results']:
+        low,high=wilson(summary['wins'],summary['known_results'])
+        values.update(pool_win_low=low,pool_win_high=high,pool_ci_level='95',
+            pool_sample_state='樣本少於10筆，只供參考' if summary['known_results']<10 else '樣本數足夠計算區間')
+    text+=('歷史勝率{{pool_win_rate}}%（有效報表損益{{pool_known}}筆中{{pool_wins}}筆獲利，{{pool_ci_level}}%區間約{{pool_win_low}}%至{{pool_win_high}}%，{{pool_sample_state}}）；另{{pool_unknown}}筆缺損益。這是過去的結果，不是這次的勝率。'
+           if summary['known_results'] else '缺少有效報表損益，無法計算歷史勝率。')
     text+=('依{{pool_price_count}}筆有效原單進出價，平均價格報酬{{pool_mean_return}}%（未扣成本），方向調整後每盎司平均價差{{pool_mean_move}}美元。'
            if summary['price_results_count'] else '缺少合法原單進出價，無法計算平均價格報酬及每盎司價差。')
     for i,row in enumerate(summary['pnl_by_currency'][:3]):

@@ -38,3 +38,10 @@ test('knowledge render does not show missing quote error and archive retains bot
  const stored=archiveTurn({question:'CPI',reply});assert.match(stored.answer,/可能偏多/);assert.match(stored.answer,/可能偏空/);assert.match(stored.answer,/www.bls.gov/);
  const unsafe=renderToStaticMarkup(createElement(GoldInfluence,{relation:{...relation,sources:['javascript:alert(1)']}}));assert.doesNotMatch(unsafe,/href="javascript/);
 });
+
+test('web research replies link their verified sources',async()=>{
+ const {default:ConversationReply}=await import('../src/ConversationReply');
+ const reply={message:'x',provider:'claude_market_analysis',llm_status:'ok',source:'gold_knowledge_and_official_events',market_status:'INFORMATION',as_of_utc:'2026-11-12T00:00:00Z',analysis_mode:'web_research',sections:[{title:'CPI',text:'九月CPI月增0.3%。',fact_ids:[]}],evidence:[],followups:[],web_sources:['https://www.bls.gov/news.release/cpi.nr0.htm']} as never;
+ const html=renderToStaticMarkup(createElement(ConversationReply,{reply,onChart:()=>{}}));
+ assert.match(html,/網路搜尋整理/);assert.match(html,/href="https:\/\/www.bls.gov\/news.release\/cpi.nr0.htm"/);assert.match(html,/>bls.gov</);
+});

@@ -28,11 +28,16 @@ def environment():
 def options(cwd):
  kw=base_options(cwd);kw['env']=environment();return kw
 
-def restrictions():
- return [arg for feature in SAFE_FEATURES for arg in ('-c',f'features.{feature}=false')]+['-c','web_search="disabled"','-c','mcp_servers={}','-c','project_doc_max_bytes=0']
+def restrictions(*,web=False):
+ # 2026-11-12: research mode turns on web search only; every other tool stays off.
+ # The CLI routes its native web_search through code_mode_host (checked
+ # 2026-11-12); shell, exec and code_mode itself stay disabled in both modes.
+ features=[f for f in SAFE_FEATURES if not (web and f=='code_mode_host')]
+ return [arg for feature in features for arg in ('-c',f'features.{feature}=false')]+['-c','web_search="live"' if web else 'web_search="disabled"','-c','mcp_servers={}','-c','project_doc_max_bytes=0']
 
-def exec_flags(system):
- return ['exec','--ignore-user-config','--ephemeral','--skip-git-repo-check','--sandbox','read-only','--json','--color','never',*restrictions(),'-c','developer_instructions='+json.dumps(system,ensure_ascii=False)]
+def exec_flags(system,*,web=False):
+ # The CLI enables its web_search tool only through the top-level --search flag.
+ return (['--search'] if web else [])+['exec','--ignore-user-config','--ephemeral','--skip-git-repo-check','--sandbox','read-only','--json','--color','never',*restrictions(web=web),'-c','developer_instructions='+json.dumps(system,ensure_ascii=False)]
 
 class RPC:
  def __init__(self,cmd,cwd):
@@ -97,7 +102,7 @@ def configuration():
    if client:client.close()
   _cache=(cache_key,time.monotonic(),dict(result));return result
 
-def parse_output(output,json_output):
+def parse_output(output,json_output,web=False):
  answer=[];finished=False
  try:
   for line in output.splitlines():
@@ -106,16 +111,18 @@ def parse_output(output,json_output):
    item=row.get('item',{});kind=item.get('type')
    # Newer CLIs report config notices (e.g. disabled Code Mode) as error items;
    # a failed turn still fails below. Any other non-text item is a tool attempt.
-   if kind and kind not in ('agent_message','reasoning','error'):return 'tool_use_rejected',None
+   if kind and kind not in ('agent_message','reasoning','error')+(('web_search',) if web else ()):return 'tool_use_rejected',None
    if row.get('type')=='item.completed' and kind=='agent_message':answer.append(item['text'])
    finished|=row.get('type')=='turn.completed'
+  # Research turns narrate before searching; only the final message is the answer.
+  if web and answer:answer=answer[-1:]
   if not finished or len(answer)!=1 or not answer[0].strip():return 'invalid_response',None
   text=answer[0].strip()
   if json_output:text=json_object_text(text)
   return 'ok',text
  except (ValueError,KeyError,TypeError,AttributeError):return 'invalid_response',None
 
-def complete(system,prompt,*,json_output=False,model=None,effort=None):
+def complete(system,prompt,*,json_output=False,model=None,effort=None,web=False):
  info=configuration();model=model or info.get('model');effort=effort or info.get('default_effort','medium')
  result=dict(status='provider_error',text=None,model=model,requested_effort=effort,provider='codex')
  if not info.get('authenticated'):return dict(result,status=info['reason'])
@@ -130,13 +137,13 @@ def complete(system,prompt,*,json_output=False,model=None,effort=None):
   cmd=command()
   if not cmd:return dict(result,status='cli_not_installed')
   with tempfile.TemporaryDirectory(prefix='gold-desk-codex-') as cwd:
-   process=subprocess.Popen(cmd+exec_flags(system+('\n只輸出JSON物件。' if json_output else ''))+['--model',model,'-c','model_reasoning_effort='+json.dumps(effort),'-'],**options(cwd))
+   process=subprocess.Popen(cmd+exec_flags(system+('\n只輸出JSON物件。' if json_output else ''),web=web)+['--model',model,'-c','model_reasoning_effort='+json.dumps(effort),'-'],**options(cwd))
    try:out,err=process.communicate(input=prompt,timeout=timeout)
    except subprocess.TimeoutExpired:terminate(process);return dict(result,status='timeout')
   if len(out)>1_000_000 or len(err)>1_000_000:return dict(result,status='invalid_response')
   if process.returncode:
    from .claude_code import failure_status
    return dict(result,status=failure_status(err+out))
-  status,text=parse_output(out,json_output);return dict(result,status=status,text=text)
+  status,text=parse_output(out,json_output,web);return dict(result,status=status,text=text)
  except OSError:return dict(result,status='cli_unavailable')
  finally:SLOT.release()

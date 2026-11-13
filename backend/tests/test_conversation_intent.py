@@ -99,12 +99,42 @@ def test_analysis_side_continues_only_for_discussion():
     assert 'side' not in result['patch']
 
 
-@pytest.mark.parametrize('message', ['幫我平倉', '取消券商委託', '幫我撤單',
-                                    '幫我取消這張委託', '直接實盤買進0.1手'])
-def test_unsupported_actions_never_generate_a_patch(message):
-    result = interpret_message(message, draft=BUY_DRAFT)
+def test_real_money_wording_asks_to_switch_environment_instead_of_patching():
+    result = interpret_message('直接實盤買進0.1手', draft=BUY_DRAFT)
     assert result['intent'] == 'UNSUPPORTED'
     assert result['patch'] == {}
+
+
+# 2026-11-12: chat may propose account actions; the user's click confirms.
+@pytest.mark.parametrize('message,action', [
+    ('幫我平倉', dict(kind='CLOSE', side=None, price=None, all=False, partial=False)),
+    ('平倉空單', dict(kind='CLOSE', side='SELL', price=None, all=False, partial=False)),
+    ('把多單出場', dict(kind='CLOSE', side='BUY', price=None, all=False, partial=False)),
+    ('全部平倉', dict(kind='CLOSE', side=None, price=None, all=True, partial=False)),
+    ('空單平一半', dict(kind='CLOSE', side='SELL', price=None, all=False, partial=True)),
+    ('幫我撤單', dict(kind='CANCEL', side=None, price=None, all=False, partial=False)),
+    ('取消券商委託', dict(kind='CANCEL', side=None, price=None, all=False, partial=False)),
+    ('撤掉3890的掛單', dict(kind='CANCEL', side=None, price='3890', all=False, partial=False)),
+    ('把空單停損移到3940', dict(kind='PROTECT', side='SELL', price=None, all=False, partial=False, sl='3940')),
+    ('多單停利改成3990，停損3900', dict(kind='PROTECT', side='BUY', price=None, all=False, partial=False, sl='3900', tp='3990')),
+])
+def test_account_actions_become_a_card_request_without_a_ticket_patch(message, action):
+    result = interpret_message(message, draft=BUY_DRAFT)
+    assert result['intent'] == 'ACCOUNT_ACTION'
+    assert result['patch'] == {}
+    assert result['action'] == action
+
+
+@pytest.mark.parametrize('message', ['空單要不要平倉', '要不要先出場？', '如何平倉？', '撤單會怎樣'])
+def test_questions_about_closing_are_discussion_not_actions(message):
+    result = interpret_message(message, draft=BUY_DRAFT)
+    assert result['intent'] == 'DISCUSS'
+    assert result.get('action') is None
+
+
+def test_ticket_stop_edit_still_edits_the_ticket():
+    result = interpret_message('停損改成4080', draft=BUY_DRAFT)
+    assert result['intent'] == 'EDIT' and result['patch'] == {'sl': '4080'}
 
 
 def test_explaining_closing_is_discussion_and_has_no_trade_patch():

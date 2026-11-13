@@ -23,3 +23,11 @@ test('only the exit annotation receives the historical return; source markers st
  assert.deepEqual(executionReturnMarkers(markers,result(null)),markers);
  assert.match(executionReturnMarkers(markers,result('0'))[1].text,/0\.0000%/);
 });
+
+test('closed deals show a leveraged margin return estimated from the account leverage',async()=>{
+ const {closedMarginReturn}=await import('../src/AccountScenario');
+ const deal={role:'CLOSE',status:'FILLED',lot:'0.2',position_entry_price:'3898.14',realized_gross_pnl:'574.80'};
+ assert.equal(closedMarginReturn(deal,'200',10000),'+147.45%');
+ assert.equal(closedMarginReturn({...deal,role:'OPEN'},'200',10000),null);
+ assert.equal(closedMarginReturn(deal,null,10000),null);
+});

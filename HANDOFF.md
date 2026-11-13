@@ -1,3 +1,12 @@
+## 2026-11-13 — Agent 交易台擴充：持倉、對話確認卡、歷史勝率、網路搜尋、官方數據、紀錄版面（Claude Code）
+
+- 依使用者 11/12 決定（AGENTS.md 已記錄）：對話可為平倉／撤單／改停損停利產生確認卡（DEMO 與 LIVE），使用者先按「檢查」建草稿、再按「確認」才走既有 confirm；模型收到去識別化持倉；「歷史勝率」須附樣本數；總經新聞可由 CLI 網路搜尋並由後端核對數字。
+- 後端：新增 `backend/position_facts.py`（`position.*` 事實，不含帳號、key、部位編號）、`backend/web_research.py`（Claude 只開 WebSearch／WebFetch、Codex `--search`＋只保留 `code_mode_host`；後端抓引用網址核對每個數字，模型自稱搜尋未執行時視為失敗）、`backend/macro_data.py`（BLS 公布值，v1 免金鑰／v2 用 `BLS_API_KEY`，快取 6 小時）。`conversation_intent.py` 新增 `ACCOUNT_ACTION`；`case_statistics.py` 改「歷史勝率」＋Wilson 區間；`claude_code.py`／`codex_local.py`／`assistant.py` 加研究模式；`macro_assistant.py` 新聞先研究、失敗回官方排程；`app.py` 接上持倉與官方數據。
+- 前端：新增 `accountActions.ts`、`ChatActionCard.tsx`；成交明細改顯示含槓桿報酬率（已實現毛損益 ÷ 依帳戶槓桿推算的進場保證金，標「約」並保留價格報酬）；紀錄表格改為有上限的獨立捲動框、表頭固定、寬面板固定時間欄；修正工具分頁上方內容透出；網路搜尋回答顯示來源連結；「歷史勝率」標示 N 筆中 X 筆。
+- 文件：`API_CONTRACT.md` 11/12 段、`.env.example` 新增 `BLS_API_KEY`、`GOLD_LLM_QUEUE_SECONDS`、`GOLD_ADVICE_*`。
+- 驗證：後端 `pytest -q backend/tests` 1105 passed；前端 `npm test` 249 passed、`npm run build` 與 `npm run build:pages` 成功；瀏覽器實測紀錄面板、LIVE 切換、對話確認卡（無持倉時正確提示，未送任何委託）；Claude 與 Codex 網路搜尋各實測一次通過核對；BLS 公開 API 實測解析成功。
+- 待辦：Codex 搜尋要保留 `code_mode_host`；部分平倉尚未支援；含槓桿報酬率以目前帳戶槓桿推算，與券商實際保證金可能不同；RQ3 一週實驗頁延後。尚未推送。
+
 ## 2026-11-12 — 交易員問法、點位分析、AI 穩定度與相似案例定義（Claude Code）
 
 - 問法：`backend/conversation_intent.py` 認得「3930空／空3930／接多／追空／放空／long／short／3955停損／3940進」；「多還是空」回 `focus=COMPARE`；區間、點數、否定字眼在問句中改為討論、只有在建立／修改委託時才要求澄清。只有方向＋點位、沒有手數或單型時為討論，點位只放 proposal。
