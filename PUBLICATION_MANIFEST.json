@@ -50,8 +50,8 @@
       "sha256": "89cd7a1982b1bf9419a05a7519423d0d82409eb7c9e2341add813f0a871b1c2f"
     },
     "HANDOFF.md": {
-      "bytes": 74843,
-      "sha256": "cae3796f02080afc653e92f5ebc235d2167fcf06c4cda7ff7966476a39bef4be"
+      "bytes": 75820,
+      "sha256": "d6b58eff8abf07c12512bdc87f9244c8fd7b306795797f5ddb4887f9811d6b4b"
     },
     "LICENSE": {
       "bytes": 1304,
@@ -1110,8 +1110,8 @@
       "sha256": "aa7cca226b95e5a17f18d5614e0989007079b86f256b1948e8900bb92e1b483b"
     },
     "frontend/src/ConversationOrderReview.tsx": {
-      "bytes": 8947,
-      "sha256": "3d859f632e2957fec3906ba71d54d60b4d9f2d761fc04ef8175e047f86988eba"
+      "bytes": 9451,
+      "sha256": "02cf614b4f85f208de4ced7e5984efe2bdd037a5b56df27fe6716f01621e87fd"
     },
     "frontend/src/ConversationReply.tsx": {
       "bytes": 9873,
@@ -1122,8 +1122,8 @@
       "sha256": "ded931de6c944fffbc992ba62ec8464ad16a61b94cb4bbac19d426f6ab3184c7"
     },
     "frontend/src/ConversationWorkspace.tsx": {
-      "bytes": 39366,
-      "sha256": "35b73b1563c0fb3dc9d986805fa8a22e7ffee191e6391907faa221315c346bac"
+      "bytes": 39576,
+      "sha256": "f95927886332bca1a20bbec963b834b63c2e3391ddb619c83b2318f2009538db"
     },
     "frontend/src/DeskAccountTray.tsx": {
       "bytes": 5156,
@@ -1354,8 +1354,8 @@
       "sha256": "a2ae4fef4381536ca503dff3202b93e9caed7e2e6cf9167d10f23f5fa5bc31f0"
     },
     "frontend/src/conversationState.ts": {
-      "bytes": 1901,
-      "sha256": "3b29571e94f5b2d1559b78d617770b2fb87bb48d249fb3a4211a2d0ab90c8f9e"
+      "bytes": 2212,
+      "sha256": "fa9ecd0f4d7854f7f36022f9ddd560877e60dfc55a9749630e1a1f8f68394207"
     },
     "frontend/src/conversationWorkspace.css": {
       "bytes": 12039,
@@ -1626,8 +1626,8 @@
       "sha256": "b945b0c464808528d1cd54b535fefffa7b409e1e0f40360eb295c4c8b8222785"
     },
     "frontend/tests/conversation-state.test.ts": {
-      "bytes": 2195,
-      "sha256": "aa6d2fadbb48aa386187f23ce45aa133de3c9d43c6bbc6728d234c7b52ec4b1c"
+      "bytes": 2660,
+      "sha256": "d5152145431694a88cd8d7b1de388d8595385dfd09507ae826bcfaa885c3345a"
     },
     "frontend/tests/conversation-ticket.test.ts": {
       "bytes": 1075,

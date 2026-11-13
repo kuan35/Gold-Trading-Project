@@ -71,9 +71,10 @@ export default function ConversationWorkspace({market,light,visible,onHistory,on
  const [riskBudget,setRiskBudget]=useState<RiskBudget>({mode:'usd',value:''});
  const budgetRef=useRef(riskBudget);
  const ticketPreview=useTicketPreview(input,market);
- const [busy,setBusy]=useState(false),[checking,setChecking]=useState(false),[clearing,setClearing]=useState(false),[locked,setLocked]=useState(false),[error,setError]=useState('');
+ const [busy,setBusy]=useState(false),[checking,setChecking]=useState(false),[clearing,setClearing]=useState(false),[locked,setLocked]=useState(false),[switchLocked,setSwitchLocked]=useState(false),[error,setError]=useState('');
  // Read-only model inference must not lock the application's navigation.
- useEffect(()=>{onBusyChange?.(checking||clearing||locked);},[checking,clearing,locked,onBusyChange]);
+ // The ticket stays locked after a submission, but DEMO/LIVE switching only waits for work in flight.
+ useEffect(()=>{onBusyChange?.(checking||clearing||switchLocked);},[checking,clearing,switchLocked,onBusyChange]);
  const [reviewOrigin,setReviewOrigin]=useState<TicketOrigin>('side'),[errorOrigin,setErrorOrigin]=useState<TicketOrigin>('side');
  const [checked,setChecked]=useState<{draft:CheckedOrder;revision:number;previousDraft?:CheckedOrder;assessment?:DraftAssessment}|null>(null),[inline,setInline]=useState(false),[chart,setChart]=useState<ArchivedChart|null>(()=>archive.items.find(e=>e.id===threadId)?.chart??null);
  const sessions=useRef(new ConversationSessions<Turn>()),currentChart=useRef(chart);
@@ -270,7 +271,7 @@ export default function ConversationWorkspace({market,light,visible,onHistory,on
  const quoteTime=Date.parse(market?.quote.source_time_utc??'')/1000,newBar=Boolean(latest?.query_as_of_utc&&Number.isFinite(quoteTime)&&Math.floor(quoteTime/300)*300>latest.query_as_of_utc);
  const ready=Boolean(market?.environment===environment&&market.order_connection&&market.token_scope==='TRADE'&&market.quote.status==='CURRENT'&&market.account?.status==='CURRENT'&&(environment==='demo'||market.account?.currency==='USD'&&Number(market.account.equity)>0));
  const missing=[...missingInput(input),...(environment==='live'&&!input.sl.trim()?['停損']:[])];
- const orderReview=checked&&<ConversationOrderReview key={checked.draft.id} draft={checked.draft} checkedRevision={checked.revision} currentRevision={revision} environment={environment} externalBusy={clearing||checking} previousDraft={checked.previousDraft} assessment={checked.assessment} onRefresh={()=>check(reviewOrigin,true)} accountUpdated={market?.account?.status==='CURRENT'?market.account.updated_at_utc:undefined} accountLast4={market?.environment===environment?market.account?.account_last4:null} accountCurrency={market?.environment===environment?market.account?.currency:null} onCancelled={resetPreparation} onClear={()=>{cancelDraftAgent();setChecked(null);checkedRef.current=null;setLock(false);}} onLock={setLock} onHistory={()=>{setToolsTab('broker');setDrawer(true);setDrawerTab('records');}}/>;
+ const orderReview=checked&&<ConversationOrderReview key={checked.draft.id} draft={checked.draft} checkedRevision={checked.revision} currentRevision={revision} environment={environment} externalBusy={clearing||checking} previousDraft={checked.previousDraft} assessment={checked.assessment} onRefresh={()=>check(reviewOrigin,true)} accountUpdated={market?.account?.status==='CURRENT'?market.account.updated_at_utc:undefined} accountLast4={market?.environment===environment?market.account?.account_last4:null} accountCurrency={market?.environment===environment?market.account?.currency:null} onCancelled={resetPreparation} onClear={()=>{cancelDraftAgent();setChecked(null);checkedRef.current=null;setLock(false);}} onLock={setLock} onSwitchLock={setSwitchLocked} onHistory={()=>{setToolsTab('broker');setDrawer(true);setDrawerTab('records');}}/>;
  const cancelAction=(origin:TicketOrigin)=><button type="button" className="cw-cancel-preparation" disabled={checking||clearing||locked||(!checked&&!Object.values(input).some(Boolean)&&!planNote)} onClick={()=>void cancelPreparation(origin)}>{clearing?'取消中…':'取消準備中委託'}</button>;
  railRef.current=command=>{if(checkWorking.current||lockedRef.current)return;if(command==='new')openThread();else if(command==='history')historyDialog.current?.showModal();};
  const sideLabel=input.side==='BUY'?'做多':input.side==='SELL'?'做空':'尚未選方向';
@@ -284,7 +285,7 @@ export default function ConversationWorkspace({market,light,visible,onHistory,on
  const prepareTicket=()=>{setDrawer(true);setDrawerTab('order');requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('#ag-order-panel button')?.focus());};
  return <main id={visible?'market-workspace':undefined} className={`conversation-workspace ag-desk ${drawer?'ag-with-drawer':''} ${chatHeight!==null?'ag-sized':''}`} hidden={!visible} tabIndex={-1} aria-label="聊天交易工作台">
   <div className="ag-main">
-   <AgentTopbar market={market} light={light} onTheme={()=>onToggleTheme?.()} drawerOpen={drawer} onDrawer={()=>setDrawer(v=>!v)} environment={environment} onEnvironment={checking||locked?undefined:onEnvironment}/>
+   <AgentTopbar market={market} light={light} onTheme={()=>onToggleTheme?.()} drawerOpen={drawer} onDrawer={()=>setDrawer(v=>!v)} environment={environment} onEnvironment={checking||clearing||switchLocked?undefined:onEnvironment}/>
    <div className="ag-body" ref={grid} style={drawer&&chatShare!==null?{gridTemplateColumns:`minmax(0,${chatShare}fr) minmax(300px,${100-chatShare}fr)`}:undefined}>
     <section className="ag-center" aria-label="交易對話">
      <div className="ag-agent-head"><AgentOrb busy={busy||checking}/><div className="ag-agent-id"><strong>Gold Desk Agent</strong><small>{busy?'正在整理盤面與案例':checking?'正在核對委託':'交易對話'}</small></div>

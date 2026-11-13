@@ -1,3 +1,9 @@
+## 2026-11-13 — 送出 LIVE 單後無法切回 DEMO（Claude Code）
+
+- 使用者在 LIVE 送出做空限價 0.02 手 @3900（停損 3905、停利 3890，券商 ACCEPTED，掛單中）後，上方「交易環境」無法切換。原因：送出後委託卡 `onLock(busy||result)` 鎖住委託，`ConversationWorkspace` 也用同一個 lock 停用環境切換與 App 的 workspaceBusy，直到按「準備下一筆委託」。
+- 修正（發布 checkout 前端）：`conversationState.ts` 新增 `environmentSwitchLocked(busy,status)`：只有檢查／送出中或回報 UNKNOWN 時鎖住切換；`ConversationOrderReview.tsx` 以 `onSwitchLock` 回報；`ConversationWorkspace.tsx` 環境切換與 `onBusyChange` 改用它。委託卡本身仍維持送出後不可修改。新增測試 1 項；前端 256 passed、兩種打包成功；瀏覽器確認 DEMO／LIVE 可來回切換（未送單）。
+- branch／commit：發布 checkout `main` 本機提交，未推送。
+
 ## 2026-11-13 — 依帳戶持有人要求移除 LIVE 本機總手數上限（Claude Code）
 
 - 使用者：「手數限制可以幫我移除掉嗎」。移除 `GOLD_LIVE_MAX_GROSS_LOTS` 的要求與檢查：`backend/live_risk.py`（LiveLimits 只剩單筆停損上限，刪除「總手數超過本機上限」）、`backend/live_orders.py`、`scripts/live_readonly_policy.py`（只要求 `GOLD_LIVE_MAX_ORDER_STOP_USD`；舊設定檔仍有該行也照常載入）。保留：單筆停損上限、必填停損、淨值須大於券商預估保證金、券商手數規格、持有人本人確認。

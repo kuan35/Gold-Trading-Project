@@ -2,11 +2,11 @@ import {AccountZeroEstimate} from './AccountScenario';
 import {agentSummarySections,matchingAssessment,summaryEvidenceNote,type DraftAssessment} from './agentSummary';
 import {AnswerSection} from './ConversationReply';
 import {useEffect,useRef,useState} from 'react';
-import {api,key} from './api';import type {Draft} from './types';import type {MarketReply} from './LiveAssistant';import {CloseConfirmError,confirmBrokerClose} from './BrokerClosePanel';import {submissionLocked} from './conversationState';
+import {api,key} from './api';import type {Draft} from './types';import type {MarketReply} from './LiveAssistant';import {CloseConfirmError,confirmBrokerClose} from './BrokerClosePanel';import {environmentSwitchLocked,submissionLocked} from './conversationState';
 export type CheckedOrder=Draft&{expires_at_utc:string;analysis_reply:MarketReply;analysis_snapshot_id:string;analysis_as_of_utc:string;plan_id?:string;plan_record_error?:string};
 type Result={status:string;execution_price?:string|null;order_id?:string|null;status_observed_at_utc?:string;error_code?:string|null;message?:string};
 const label=(s:string)=>({UNKNOWN:'券商回報待核對，請勿重送',ACCEPTED:'券商已接受委託，等待成交或觸價',PARTIALLY_FILLED:'部分成交，等待券商後續回報',FILLED:'券商已回報成交',REJECTED:'委託未通過或遭券商拒絕',CANCELLED:'券商已取消',EXPIRED:'委託已過期'}[s]??'券商狀態待核對，請勿重送');
-export default function ConversationOrderReview({draft,previousDraft,assessment,checkedRevision,currentRevision,accountUpdated,accountLast4,accountCurrency,externalBusy=false,onRefresh,onCancelled,onClear,onLock,onHistory,environment='demo'}:{draft:CheckedOrder;previousDraft?:CheckedOrder;assessment?:DraftAssessment;checkedRevision:number;currentRevision:number;accountUpdated?:string;accountLast4?:string|null;accountCurrency?:string|null;externalBusy?:boolean;onRefresh?:()=>Promise<void>;onCancelled?:()=>void;onClear:()=>void;onLock:(value:boolean)=>void;onHistory:()=>void;environment?:'demo'|'live'}){
+export default function ConversationOrderReview({draft,previousDraft,assessment,checkedRevision,currentRevision,accountUpdated,accountLast4,accountCurrency,externalBusy=false,onRefresh,onCancelled,onClear,onLock,onSwitchLock,onHistory,environment='demo'}:{draft:CheckedOrder;previousDraft?:CheckedOrder;assessment?:DraftAssessment;checkedRevision:number;currentRevision:number;accountUpdated?:string;accountLast4?:string|null;accountCurrency?:string|null;externalBusy?:boolean;onRefresh?:()=>Promise<void>;onCancelled?:()=>void;onClear:()=>void;onLock:(value:boolean)=>void;onSwitchLock?:(value:boolean)=>void;onHistory:()=>void;environment?:'demo'|'live'}){
  const brokerPath=environment==='live'?'/live':'/broker';
  const [result,setResult]=useState<Result|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[now,setNow]=useState(Date.now());
  const [needsRefresh,setNeedsRefresh]=useState(false);
@@ -17,6 +17,12 @@ export default function ConversationOrderReview({draft,previousDraft,assessment,
  // Keep this submitted ticket immutable until the user explicitly starts a new
  // one. Only the receipt button uses the account-synchronization lock.
  useEffect(()=>{callback.current(busy||Boolean(result));},[busy,Boolean(result)]);
+ // Switching DEMO/LIVE only waits for a receipt that is still unknown; an accepted
+ // or filled order is safe at the broker and stays visible in that account's records.
+ const switchLock=useRef(onSwitchLock);switchLock.current=onSwitchLock;
+ const unresolved=environmentSwitchLocked(busy,result?.status);
+ useEffect(()=>{switchLock.current?.(unresolved);},[unresolved]);
+ useEffect(()=>()=>switchLock.current?.(false),[]);
  useEffect(()=>{const t=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(t);},[]);
  useEffect(()=>{if(!result||!submissionLocked(result.status)||['FILLED','REJECTED','CANCELLED','EXPIRED'].includes(result.status))return;
   let active=true;const t=window.setInterval(()=>{void api<Result>(`${brokerPath}/drafts/${draft.id}/status`).then(r=>{if(active)setResult(r);}).catch(()=>{});},2500);return()=>{active=false;window.clearInterval(t);};

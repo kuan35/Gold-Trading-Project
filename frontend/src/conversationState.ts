@@ -20,6 +20,10 @@ export function missingInput(input:DraftInputState):string[]{
 }
 export const acceptRevision=(sent:number,current:number)=>sent===current;
 export const discussionSide=(explicit:Side|null,input:Side|null,previous:Side|null):Side|null=>explicit??input??previous;
+// DEMO/LIVE switching waits only for work in flight or an unknown receipt; a known
+// result (accepted, filled, rejected...) is safe at the broker and in that account's records.
+export const environmentSwitchLocked=(busy:boolean,status?:string|null)=>busy||status==='UNKNOWN';
+
 export function submissionLocked(status:string,observed?:string,accountUpdated?:string):boolean{
  if(['REJECTED','CANCELLED','EXPIRED','MISSED'].includes(status))return false;
  if(!['FILLED','ACCEPTED','PARTIALLY_FILLED'].includes(status))return true;

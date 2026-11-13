@@ -30,3 +30,11 @@ test('known submitted orders release the next draft only after a newer account s
  }
  for(const status of ['UNKNOWN','UNRECOGNIZED'])assert.equal(submissionLocked(status,at,fresh),true);
 });
+
+test('DEMO/LIVE switching waits only for work in flight or an unknown receipt',async()=>{
+ const {environmentSwitchLocked}=await import('../src/conversationState');
+ assert.equal(environmentSwitchLocked(true,null),true);
+ assert.equal(environmentSwitchLocked(false,'UNKNOWN'),true);
+ for(const status of ['ACCEPTED','FILLED','PARTIALLY_FILLED','REJECTED','CANCELLED',undefined,null])
+  assert.equal(environmentSwitchLocked(false,status),false,String(status));
+});
