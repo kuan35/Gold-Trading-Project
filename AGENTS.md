@@ -24,7 +24,7 @@ relative tick activity; stable group dedupe, at most5 and allow0. Do not remove
 the source check to make another account appear ready. Outcomes do not rank.
 
 For broker changes, keep DEMO and LIVE processes, drafts, journals, trade plans,
-reminders, risk sizing and account keys separate. LIVE defaults to read-only; local YES plus positive loss/lot caps
+reminders, risk sizing and account keys separate. LIVE defaults to read-only; local YES plus a positive per-order stop-loss cap (the gross-lots cap was removed at the owner's request 2026-11-13)
 enable manually confirmed orders with a required stop. Revalidate account,
 version, quote and risk at confirmation; preserve idempotency and durable UNKNOWN
 protection. Since 2026-11-13 (owner decision) DEMO and LIVE share %-based market 減碼

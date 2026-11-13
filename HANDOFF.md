@@ -1,3 +1,9 @@
+## 2026-11-13 — 依帳戶持有人要求移除 LIVE 本機總手數上限（Claude Code）
+
+- 使用者：「手數限制可以幫我移除掉嗎」。移除 `GOLD_LIVE_MAX_GROSS_LOTS` 的要求與檢查：`backend/live_risk.py`（LiveLimits 只剩單筆停損上限，刪除「總手數超過本機上限」）、`backend/live_orders.py`、`scripts/live_readonly_policy.py`（只要求 `GOLD_LIVE_MAX_ORDER_STOP_USD`；舊設定檔仍有該行也照常載入）。保留：單筆停損上限、必填停損、淨值須大於券商預估保證金、券商手數規格、持有人本人確認。
+- 文件：根目錄／產品／發布 AGENTS.md、`docs/PEPPERSTONE_LIVE.md`、`.env.ctrader.live.example` 同步說明。未讀取或修改使用者的 `.env.ctrader.live`。
+- 測試：`test_live_risk.py`、`test_live_trade_config.py` 改為驗證無總手數上限；發布後端 1144 passed、1 skipped。後端已重啟，LIVE 交易連線 CONNECTED。
+
 ## 2026-11-13 — LIVE 下單「預估保證金尚未就緒」與「占淨值資料不足」修正（Claude Code）
 
 - 使用者 LIVE 草稿（做空 0.01 手、限價 3900、停損 3913、停利 3885）按檢查被擋「LIVE 券商預估保證金尚未就緒」，且「本筆停損占淨值」顯示資料不足。

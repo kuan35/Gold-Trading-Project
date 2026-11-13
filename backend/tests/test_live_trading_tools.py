@@ -55,7 +55,7 @@ def live(monkeypatch, tmp_path):
     monkeypatch.setattr(app, 'demo_market_stream', SimpleNamespace(snapshot=lambda: dict(demo),
                                                                   query_snapshot=forbidden, place_order=forbidden))
     monkeypatch.setattr(app, 'live_broker_orders', LiveBrokerOrders(
-        stream, tmp_path / 'live-orders.sqlite3', limits_provider=lambda: LiveLimits('200', '0.5')))
+        stream, tmp_path / 'live-orders.sqlite3', limits_provider=lambda: LiveLimits('200')))
     monkeypatch.setattr(app, 'trade_plans', TradePlanStore(tmp_path / 'demo-plans.sqlite'))
     monkeypatch.setattr(app, 'live_trade_plans', TradePlanStore(tmp_path / 'live-plans.sqlite'))
     monkeypatch.setattr(app, 'trade_alerts', LocalAlerts(tmp_path / 'demo-alerts.sqlite'))

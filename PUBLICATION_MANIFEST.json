@@ -2,8 +2,8 @@
   "format": "gold-desk-public-v1",
   "files": {
     ".env.ctrader.live.example": {
-      "bytes": 800,
-      "sha256": "e96f078c8922008cffe096e869d7afc9ef7a3e56d83fe2236ccb14a53b438623"
+      "bytes": 872,
+      "sha256": "ab5b24b11597b095c90095a1d5abbfc0e2d4e2822fc48ccc3948c3655a6d0cfb"
     },
     ".env.example": {
       "bytes": 1733,
@@ -30,8 +30,8 @@
       "sha256": "b88d8d8b03027e75802f79ddf90e10378615b4ee60e01eaba7a52a7867142b36"
     },
     "AGENTS.md": {
-      "bytes": 3093,
-      "sha256": "3f7522dc63104c9cc67b30d062e6ac5db6c04728d8b6d07b4d6d45b3131c4c45"
+      "bytes": 3172,
+      "sha256": "cfbddfef42584a9289318a8730ccc80e43dcc7a1dce91e1eeed410346166fe97"
     },
     "AI_SETUP.md": {
       "bytes": 4266,
@@ -50,8 +50,8 @@
       "sha256": "89cd7a1982b1bf9419a05a7519423d0d82409eb7c9e2341add813f0a871b1c2f"
     },
     "HANDOFF.md": {
-      "bytes": 73880,
-      "sha256": "0d6ee72178dcf6d76526ad467934b7db1f9fd0c4949e0f7939099dd39d00ae38"
+      "bytes": 74843,
+      "sha256": "cae3796f02080afc653e92f5ebc235d2167fcf06c4cda7ff7966476a39bef4be"
     },
     "LICENSE": {
       "bytes": 1304,
@@ -238,16 +238,16 @@
       "sha256": "cb91cb826140a4aa32d25de47447bb11eeb97a9d10ecad08f9d172860f21960d"
     },
     "backend/live_orders.py": {
-      "bytes": 4010,
-      "sha256": "38efafa03a783e984a71cd0f43fe26d9549257986bb037c1db5d6ad6bc59534c"
+      "bytes": 3974,
+      "sha256": "8142338b5dd2e3f3b68e92abec9675c3c9072d3245eb7bf743ef80ec9c6834e3"
     },
     "backend/live_readonly.py": {
       "bytes": 1025,
       "sha256": "3e1b23a441093e90d5f509d03d26133a12d4b76660f732faab58f084bbb456b2"
     },
     "backend/live_risk.py": {
-      "bytes": 5156,
-      "sha256": "e21fcd79a3303b1747cacc2d84e61a545de5e2ca70dfbf2203edd665d0fea07b"
+      "bytes": 5188,
+      "sha256": "2d12cf84866648e1f6705b62a7ec3e5389aa47de7531bda8b56899e4e65d9420"
     },
     "backend/live_trade_stream.py": {
       "bytes": 860,
@@ -570,8 +570,8 @@
       "sha256": "625ed2fb8869f2ecc6830f9d0b9c8edf580b5b08bf2eb78fbbfb285e3d0100e0"
     },
     "backend/tests/test_live_api.py": {
-      "bytes": 2979,
-      "sha256": "420e1a01f57f3445e74a203f74941fc7e849fea43c3e2ec01628d193e18f04cb"
+      "bytes": 2965,
+      "sha256": "a20a01ab04656d9ee88b8522e0fa2ddaf527516ab1bb6d0f8195090d53284842"
     },
     "backend/tests/test_live_assistant.py": {
       "bytes": 27726,
@@ -590,28 +590,28 @@
       "sha256": "7aac5605e3d9403bcdaca09cb67c2a884246c5e938af082d0a24830d049a7eac"
     },
     "backend/tests/test_live_orders.py": {
-      "bytes": 4464,
-      "sha256": "db233eedd4ab1b4ccefb4f96cd750df64cd1b654874b286b29677b70d1f7be7f"
+      "bytes": 4457,
+      "sha256": "ac5c64239bc618165469f2c67ffcc5b4877f4f2013053c6d8ef7baa9f1108643"
     },
     "backend/tests/test_live_quote_initialization.py": {
       "bytes": 484,
       "sha256": "0536f168157b36406a5ce8f8143202e2ae0931f46917242a40d903cc30ead97b"
     },
     "backend/tests/test_live_risk.py": {
-      "bytes": 3636,
-      "sha256": "f908f1c61f1c4bacfbda3b35f0605e6549d26c44325ea4b7d1312ca6a01caa52"
+      "bytes": 3803,
+      "sha256": "a0f5f781c4ff2c3f7e1ed07dc5f697154d865beefdfbaa23ab9611cb1989561a"
     },
     "backend/tests/test_live_trade_config.py": {
-      "bytes": 1113,
-      "sha256": "fd1b9aacdefd957c5a8a2a5f0b911a3ab9c446388b230a31eb83c9369dd35586"
+      "bytes": 1324,
+      "sha256": "78d1eaad16f86c7a6334ede7f59f4cc3efddbc148f1dd574e1a2e551923d3478"
     },
     "backend/tests/test_live_trade_stream.py": {
       "bytes": 598,
       "sha256": "55f1601f473ea23f1f94f50733c16fbb47a9eaf219765dd20bab42a6ac1547d3"
     },
     "backend/tests/test_live_trading_tools.py": {
-      "bytes": 7648,
-      "sha256": "bf8531d124e5c647413ed0a16c6a5abf2673fed4f3b691e09ce703ac736b3829"
+      "bytes": 7788,
+      "sha256": "171d1d2b5e91eb121c9c2e3c6093e33e3cea9caacb92a6428e68a0fb35dbf782"
     },
     "backend/tests/test_live_volume.py": {
       "bytes": 3366,
@@ -878,8 +878,8 @@
       "sha256": "28c4869e59b7229877eb71d44d723972a246867ec1b31fb516876ef7d0cfc567"
     },
     "docs/PEPPERSTONE_LIVE.md": {
-      "bytes": 5052,
-      "sha256": "cdc218a9519c85747b60d7e567aa5be238728fb08d99ad697ab88e622b60ea2c"
+      "bytes": 5124,
+      "sha256": "8e2c2e4bf7930197ad63831571ed7cf4819fcb72c3a786f047763a60e730c610"
     },
     "docs/TEAM_START_20261104.md": {
       "bytes": 5381,
@@ -2122,8 +2122,8 @@
       "sha256": "30d98218dd1de8c65d6835de00c133d6696e84af0094e3227d0925ada4792176"
     },
     "scripts/live_readonly_policy.py": {
-      "bytes": 3185,
-      "sha256": "5f5c45743b7c533c43cda6095e789034fccd803f8cdb1bdc4844cf9d8142e02a"
+      "bytes": 3370,
+      "sha256": "bf9a359922dcabb3d1ec0630e631109462714e0331c4fde10b9fa8b6ac1ac23e"
     },
     "scripts/local_app.py": {
       "bytes": 7700,

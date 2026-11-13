@@ -52,7 +52,9 @@ def load_live_trade_config(path=None):
     values=load_live_config(path)
     if values.get('CTRADER_LIVE_TRADING_ENABLED')!='YES':
         raise ValueError('LIVE_TRADING_DISABLED')
-    names=('GOLD_LIVE_MAX_ORDER_STOP_USD','GOLD_LIVE_MAX_GROSS_LOTS')
+    # GOLD_LIVE_MAX_GROSS_LOTS is no longer required or enforced (owner decision 2026-11-13);
+    # an old file that still has it keeps loading.
+    names=('GOLD_LIVE_MAX_ORDER_STOP_USD',)
     if any(not values.get(name) for name in names):
         raise ValueError('LIVE_LIMITS_MISSING')
     try:

@@ -34,14 +34,14 @@ def margin():
 
 
 def limits():
-    return LiveLimits('200.00', '0.50')
+    return LiveLimits('200.00')
 
 
 def test_live_open_requires_explicit_positive_limits_and_stop():
     with pytest.raises(DomainError, match='上限'):
-        LiveLimits('', '0.50')
+        LiveLimits('')
     with pytest.raises(DomainError, match='上限'):
-        LiveLimits('200', '0')
+        LiveLimits('0')
     row = draft(); row['sl'] = None
     with pytest.raises(DomainError, match='停損'):
         check_live_open(snapshot(), row, limits(), margin())
@@ -55,10 +55,10 @@ def test_live_open_checks_stop_loss_gross_lots_and_broker_margin():
     row = draft(); row['sl'] = '2470.20'
     with pytest.raises(DomainError, match='單筆停損'):
         check_live_open(snapshot(), row, limits(), margin())
-    state = snapshot(); state['account']['pending_orders'] = [{'volume_units': '50'}]
+    # No local gross-lots cap since 2026-11-13: existing exposure only shows in the result.
+    state = snapshot(); state['account']['pending_orders'] = [{'volume_units': '50', 'limit_price': '2500', 'sl': '2490'}]
     state['account']['all_pending_orders_count'] = 1
-    with pytest.raises(DomainError, match='總手數'):
-        check_live_open(state, draft(), limits(), margin())
+    assert check_live_open(state, draft(), limits(), margin())['gross_after_lot'] == '0.60'
     with pytest.raises(DomainError, match='保證金'):
         check_live_open(snapshot(), draft(), limits(), None)
 

@@ -20,12 +20,13 @@ def _positive(raw, label: str) -> Decimal:
 
 @dataclass(frozen=True)
 class LiveLimits:
+    # 2026-11-13: the account owner removed the local gross-lots cap. Size is still
+    # bounded by the per-order stop-loss cap, the broker's expected margin against
+    # equity, the broker's volume rules and the owner's own confirmation.
     max_order_stop_loss_usd: Decimal
-    max_gross_gold_lots: Decimal
 
-    def __init__(self, max_order_stop_loss_usd, max_gross_gold_lots):
+    def __init__(self, max_order_stop_loss_usd):
         object.__setattr__(self, 'max_order_stop_loss_usd', _positive(max_order_stop_loss_usd, '單筆停損'))
-        object.__setattr__(self, 'max_gross_gold_lots', _positive(max_gross_gold_lots, '黃金總手數'))
 
 
 def check_live_open(snapshot: dict, draft: dict, limits: LiveLimits, expected_margin: dict | None) -> dict:
@@ -75,8 +76,6 @@ def check_live_open(snapshot: dict, draft: dict, limits: LiveLimits, expected_ma
         raise DomainError('LIVE 風險計算資料不足', 503) from exc
     if not equity.is_finite() or equity <= 0:
         raise DomainError('LIVE 帳戶淨值不足', 409)
-    if gross_after > limits.max_gross_gold_lots:
-        raise DomainError('LIVE 黃金持倉加待成交總手數超過本機上限', 409)
     if stop_loss > limits.max_order_stop_loss_usd:
         raise DomainError('LIVE 單筆停損情境損失超過本機上限', 409)
     try:

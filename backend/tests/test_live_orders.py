@@ -36,7 +36,7 @@ def create(service, **changes):
 
 def service(tmp_path, stream=None):
     stream = stream or FakeLiveStream()
-    return LiveBrokerOrders(stream, tmp_path / 'live.sqlite3', limits_provider=lambda: LiveLimits('200', '0.5'))
+    return LiveBrokerOrders(stream, tmp_path / 'live.sqlite3', limits_provider=lambda: LiveLimits('200'))
 
 
 def test_live_order_requires_stop_and_no_send_before_human_confirm(tmp_path):

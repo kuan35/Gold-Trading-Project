@@ -16,7 +16,7 @@ MARGIN_WAIT_SECONDS = 4
 def local_limits() -> LiveLimits:
     try:
         values = load_live_trade_config()
-        return LiveLimits(values['GOLD_LIVE_MAX_ORDER_STOP_USD'], values['GOLD_LIVE_MAX_GROSS_LOTS'])
+        return LiveLimits(values['GOLD_LIVE_MAX_ORDER_STOP_USD'])
     except ValueError as exc:
         raise DomainError(f'LIVE 尚未啟用：{exc}', 503) from exc
 
