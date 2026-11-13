@@ -72,7 +72,7 @@ def test_invalid_or_old_sources_never_trigger(tmp_path, problem):
     if problem == 'quote_stale': value['quote']['status'] = 'STALE'
     if problem == 'quote_missing': value.pop('quote')
     if problem == 'old_quote': value['quote']['source_time_utc'] = stamp(NOW)
-    if problem == 'future_quote': value['quote']['source_time_utc'] = stamp(NOW + 2)
+    if problem == 'future_quote': value['quote']['source_time_utc'] = stamp(NOW + 5)
     if problem == 'expired_quote': value['quote']['source_time_utc'] = stamp(NOW - 5)
     if problem == 'missing_price': value['quote'].pop('bid')
     if problem == 'float_price': value['quote']['bid'] = 4000.0

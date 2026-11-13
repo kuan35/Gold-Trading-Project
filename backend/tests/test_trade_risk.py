@@ -52,6 +52,8 @@ def test_readonly_preview_and_sizing_accept_subsecond_source_clock_skew_only():
     assert summary(s)['stop_loss_usd']=='500.00'
     assert size_for_risk(s,draft(),risk_usd='50',now=NOW)['status']=='AVAILABLE'
     s['quote']['source_time_utc']=stamp(.3)
+    assert size_for_risk(s,draft(),risk_usd='50',now=NOW)['status']=='AVAILABLE'
+    s['quote']['source_time_utc']=stamp(1.2)
     assert size_for_risk(s,draft(),risk_usd='50',now=NOW)['status']=='UNAVAILABLE'
 
 
@@ -205,3 +207,12 @@ def test_summary_is_pure_and_does_not_expose_account_identifiers():
     before = deepcopy((s, d, preview))
     r = risk_summary(s, d, preview, now=NOW)
     assert (s, d, preview) == before and 'PRIVATE_ACCOUNT' not in str(r)
+
+
+def test_live_snapshot_gets_the_same_risk_percent_and_sizing():
+    # Before 2026-11-13 the quote check accepted DEMO only, so LIVE always showed 資料不足.
+    live = dict(snapshot(), environment='live')
+    r = summary(live)
+    assert r['status'] == 'AVAILABLE' and r['stop_equity_pct'] == '5.0000'
+    assert size_for_risk(live, draft(), equity_pct='1', now=NOW)['lot'] == '0.1'
+    assert summary(dict(snapshot(), environment='paper'))['status'] == 'UNKNOWN'

@@ -50,8 +50,8 @@
       "sha256": "89cd7a1982b1bf9419a05a7519423d0d82409eb7c9e2341add813f0a871b1c2f"
     },
     "HANDOFF.md": {
-      "bytes": 72126,
-      "sha256": "2f590baee4b48ef33b127d283bf64d8a41bde559c0d434061a4e4f1c39d6775a"
+      "bytes": 73880,
+      "sha256": "0d6ee72178dcf6d76526ad467934b7db1f9fd0c4949e0f7939099dd39d00ae38"
     },
     "LICENSE": {
       "bytes": 1304,
@@ -238,8 +238,8 @@
       "sha256": "cb91cb826140a4aa32d25de47447bb11eeb97a9d10ecad08f9d172860f21960d"
     },
     "backend/live_orders.py": {
-      "bytes": 3562,
-      "sha256": "d0a4cadc1697830580a60519a7e90bf2d00bef85f85439be382d66248d0442f0"
+      "bytes": 4010,
+      "sha256": "38efafa03a783e984a71cd0f43fe26d9549257986bb037c1db5d6ad6bc59534c"
     },
     "backend/live_readonly.py": {
       "bytes": 1025,
@@ -286,8 +286,8 @@
       "sha256": "32b655d1c39410a3026144e0c069f6ba769323800370cd8fc80c34eb5bece489"
     },
     "backend/market_clock.py": {
-      "bytes": 243,
-      "sha256": "7601436b52db7ba6effc764b045137b342a369426bc71461e13986c95785e034"
+      "bytes": 407,
+      "sha256": "84bef6f321e3cd3b0379dbcc0c74acf84ced4c8b60e86283368c969ad72d3e4a"
     },
     "backend/market_sequence.py": {
       "bytes": 2548,
@@ -338,8 +338,8 @@
       "sha256": "701511ec800dbf68b4c85e8fac7c437e331abdc4980d0a4160c4c9a803a9952c"
     },
     "backend/tests/test_account_scenarios.py": {
-      "bytes": 11627,
-      "sha256": "81a58acfd77c40055f9b85b98d7c0f6d5bba18673461c390ce9621af374210a1"
+      "bytes": 11726,
+      "sha256": "1a1d7bf7d60b46063a1860ba101f25e01bb425db4795cd1c81f015f81c21a144"
     },
     "backend/tests/test_analysis_history.py": {
       "bytes": 3565,
@@ -590,8 +590,8 @@
       "sha256": "7aac5605e3d9403bcdaca09cb67c2a884246c5e938af082d0a24830d049a7eac"
     },
     "backend/tests/test_live_orders.py": {
-      "bytes": 3658,
-      "sha256": "560ff24806849d23dc3f70dc4bd2d5c008031a6599411911aa0d0908232603e3"
+      "bytes": 4464,
+      "sha256": "db233eedd4ab1b4ccefb4f96cd750df64cd1b654874b286b29677b70d1f7be7f"
     },
     "backend/tests/test_live_quote_initialization.py": {
       "bytes": 484,
@@ -790,8 +790,8 @@
       "sha256": "e782b9244723d953e6b2874cacf2686abe102ec0306bb8a1e03e4f1e71c85b73"
     },
     "backend/tests/test_trade_alerts.py": {
-      "bytes": 13641,
-      "sha256": "4f06d116ad93c88c54427ef9f2c8d1f848f82f0f752a9476759eb9b6af28ef76"
+      "bytes": 13929,
+      "sha256": "132ba190dde6a5b97a99f7fe5657a54889616401ada93830dbae574b11b9fb1e"
     },
     "backend/tests/test_trade_plans.py": {
       "bytes": 9813,
@@ -802,8 +802,8 @@
       "sha256": "678d299c120995d8f5f3c170b38c8b0617032fca60aa9935f3572d36ae88a74b"
     },
     "backend/tests/test_trade_risk.py": {
-      "bytes": 8998,
-      "sha256": "19d915a33cb42041c29b7d83fe3c5d140e7c6660758b87fe4c2eb010520ab752"
+      "bytes": 9811,
+      "sha256": "8f226f8bcd8b08a8f69964502a46125ad0ba92a37c2c239f2d682cccaf125c4b"
     },
     "backend/tests/test_trading_tools_api.py": {
       "bytes": 17128,
@@ -846,8 +846,8 @@
       "sha256": "9a1cbc4442f3920a0fed94e3d1238fe48e6d246e95f9c53b79870c9ef77539ed"
     },
     "backend/trade_risk.py": {
-      "bytes": 9168,
-      "sha256": "cb696d8b5aede02b14fe3290c3656047cbeea2002768253c4b21dce17dc2f914"
+      "bytes": 9488,
+      "sha256": "0f8ca9a03a497a32a1d3b2585fdef10c1ae0c85c2c74084ef6d2e89070b14bf5"
     },
     "backend/volume_paths.py": {
       "bytes": 248,

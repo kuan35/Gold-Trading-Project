@@ -1,6 +1,7 @@
 """LIVE-only reviewed orders with a separate journal and local risk limits."""
 
 from pathlib import Path
+from time import monotonic, sleep
 
 from .broker_orders import BrokerOrders
 from .engine import DomainError
@@ -9,6 +10,7 @@ from scripts.live_readonly_policy import load_live_trade_config
 
 
 LIVE_JOURNAL = Path(__file__).resolve().parents[1] / 'private' / 'broker_live_orders.sqlite3'
+MARGIN_WAIT_SECONDS = 4
 
 
 def local_limits() -> LiveLimits:
@@ -31,7 +33,13 @@ class LiveBrokerOrders(BrokerOrders):
         return value
 
     def _check_open_risk(self, snapshot, draft, limits):
+        # The broker's expected margin is a nonblocking query: the first call only
+        # asks, so wait briefly for the reply instead of failing every first check.
+        deadline = monotonic() + MARGIN_WAIT_SECONDS
         margin = self.stream.expected_margin(snapshot, draft['volume_cents'])
+        while margin is None and monotonic() < deadline:
+            sleep(0.2)
+            margin = self.stream.expected_margin(snapshot, draft['volume_cents'])
         return check_live_open(snapshot, draft, limits, margin)
 
     def create(self, snapshot, **kwargs):

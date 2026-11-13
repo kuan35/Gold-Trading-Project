@@ -1,3 +1,13 @@
+## 2026-11-13 — LIVE 下單「預估保證金尚未就緒」與「占淨值資料不足」修正（Claude Code）
+
+- 使用者 LIVE 草稿（做空 0.01 手、限價 3900、停損 3913、停利 3885）按檢查被擋「LIVE 券商預估保證金尚未就緒」，且「本筆停損占淨值」顯示資料不足。
+- 原因一：券商預估保證金是非阻塞查詢，第一次呼叫只送出查詢就回 None，`check_live_open` 立即失敗；第二次才有值。修正 `backend/live_orders.py` `_check_open_risk` 最多等 4 秒（`MARGIN_WAIT_SECONDS`）。券商不回覆時仍擋下。
+- 原因二：`backend/trade_risk.py` `_quote` 只接受 `environment=='demo'`，LIVE 的占淨值、反算手數永遠空白。改為 DEMO／LIVE 皆可。
+- 原因三（預覽閃爍「報價未就緒或已過期」）：券商報價時間戳最多領先本機時鐘約 0.27 秒，超過 0.25 秒容許。`backend/market_clock.py` `SOURCE_CLOCK_SKEW_SECONDS` 改為 1.0 秒（只影響唯讀預覽、提醒與試算，不影響送單核對）。測試同步更新（0.3 秒接受、1.2 秒以上拒絕）。
+- 驗證：唯讀 LIVE 預覽 8/8 成功（停損 13.00 USD、占淨值 13%），券商預估保證金 38.91 USD；未建立 LIVE 草稿、未送單、未讀 LIVE 設定檔。發布後端 1144 passed、1 skipped。
+- 使用者問「可以把限制拔掉嗎」：已說明擋住的是 bug 不是限制；手數與停損上限是使用者 `.env.ctrader.live` 的兩個值，由使用者自行調整（agent 不讀寫該檔）；必填停損與保證金核對屬 AGENTS.md LIVE 規則，維持，若使用者明確要求移除再改規則。
+- branch／commit：發布 checkout `main` 本機提交（見下一筆 git log），未推送。
+
 ## 2026-11-13 — 到價自動減碼（分批停利停損／到價平倉，DEMO＋LIVE）；券商端掛單式平倉停用（Claude Code）
 
 - 使用者要求：限價平倉、停損停利可選 %（分批出場）、DEMO 與 LIVE 一起開放、實際測試後上線。AskUserQuestion 決定：分批出場；DEMO 與 LIVE 一起開；可在 DEMO 實際掛單測試後取消。

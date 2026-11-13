@@ -85,3 +85,18 @@ def test_live_partial_close_uses_the_same_reviewed_flow(tmp_path):
     assert orders.stream.calls == []
     orders.confirm(draft['id'], draft['revision'], 'owner-confirm')
     assert orders.stream.calls[0]['volume_cents'] == 500 and orders.stream.calls[0]['position_volume_cents'] == 2000
+
+
+def test_first_check_waits_for_the_broker_margin_reply(tmp_path, monkeypatch):
+    # The margin query is nonblocking: the first call only asks the broker.
+    stream = FakeLiveStream()
+    replies = [None, None, margin()]
+    stream.expected_margin = lambda _snapshot, _volume: replies.pop(0) if replies else margin()
+    reviewed = create(service(tmp_path, stream))
+    assert reviewed['risk']['live']['broker_margin_usd']
+    from backend import live_orders
+    monkeypatch.setattr(live_orders, 'MARGIN_WAIT_SECONDS', 0.3)
+    silent = FakeLiveStream()
+    silent.expected_margin = lambda _snapshot, _volume: None
+    with pytest.raises(DomainError, match='預估保證金尚未就緒'):    # a broker that never answers still blocks
+        create(service(tmp_path / 'silent', silent))

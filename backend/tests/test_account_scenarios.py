@@ -135,6 +135,8 @@ def test_quote_and_pnl_boundaries_accept_only_documented_source_clock_skew():
     s['quote'].update(age_seconds=0, source_time_utc=stamp(.2))
     assert scenario(s)['status'] == 'AVAILABLE'
     s['quote']['source_time_utc'] = stamp(.3)
+    assert scenario(s)['status'] == 'AVAILABLE'
+    s['quote']['source_time_utc'] = stamp(1.2)
     assert scenario(s)['status'] == 'UNAVAILABLE'
 
 
@@ -198,7 +200,7 @@ def test_zero_scenario_rejects_bad_quotes_symbols_and_preview_and_keeps_input_un
     s = snapshot(); before = deepcopy(s)
     assert scenario(s)['status'] == 'AVAILABLE' and s == before
     for patch in [dict(status='STALE'), dict(bid='0'), dict(ask='3999'), dict(age_seconds=6),
-                  dict(source_time_utc=stamp(-6)), dict(source_time_utc=stamp(1))]:
+                  dict(source_time_utc=stamp(-6)), dict(source_time_utc=stamp(1.5))]:
         changed = deepcopy(s); changed['quote'].update(patch)
         assert scenario(changed)['status'] == 'UNAVAILABLE'
     s['symbol'] = {'name':'EURUSD'}

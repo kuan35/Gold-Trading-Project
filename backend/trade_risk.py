@@ -33,7 +33,8 @@ def _fresh(stamp, clock, seconds, future=0):
 def _quote(snapshot, clock):
     quote = snapshot.get('quote') or {}
     try:
-        if (snapshot.get('environment') != 'demo' or quote.get('status') != 'CURRENT'
+        # LIVE was left out when this was DEMO-only, so LIVE risk % and sizing were always blank (2026-11-13).
+        if (snapshot.get('environment') not in ('demo', 'live') or quote.get('status') != 'CURRENT'
                 or not _fresh(quote.get('source_time_utc'), clock, 5,SOURCE_CLOCK_SKEW_SECONDS)
                 or not 0 <= quote['age_seconds'] <= 5):
             return None
