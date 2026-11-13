@@ -34,14 +34,14 @@ test('drawer chart explicitly labels retained stale bars and tick activity',asyn
 
 test('UNKNOWN close result survives closing and switching the account drawer',async({page})=>{
  await setup(page);await page.getByRole('tab',{name:'帳戶',exact:true}).click();
- await page.getByRole('button',{name:'平倉',exact:true}).click();
+ await page.getByRole('button',{name:'平倉／減碼',exact:true}).click();
  await page.getByRole('button',{name:'檢查平倉',exact:true}).click();
  await page.getByRole('button',{name:'確認平倉 DEMO 部位',exact:true}).click();
  await expect(page.locator('.ag-drawer')).toContainText('平倉回報待核對');
  await page.getByRole('tab',{name:'下單',exact:true}).click();
  await page.getByRole('tab',{name:'帳戶',exact:true}).click();
  await expect(page.locator('.ag-drawer')).toContainText('平倉回報待核對');
- await expect(page.getByRole('button',{name:'平倉',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'平倉／減碼',exact:true})).toBeDisabled();
  await page.locator('.ag-drawer').getByRole('button',{name:'收合側欄',exact:true}).click();
  await page.getByRole('button',{name:'展開側欄',exact:true}).click();
  await expect(page.locator('.ag-drawer')).toContainText('平倉回報待核對');

@@ -59,3 +59,14 @@ test('a spread-based cost estimate is labeled, configured costs are not',async()
  assert.equal(costSourceLabel({baseline_usd_per_oz:'0.2',stress_usd_per_oz:'0.5',source:'CONFIGURED'}),'');
  assert.equal(costSourceLabel(null),'');
 });
+
+test('lot size is judged plainly even without a budget, and the reference only shrinks the lot',async()=>{
+ const {budgetLine,adviceDraftDetails}=await import('../src/tradeAdvice');
+ const base={stop_loss_usd:'218.40',equity_pct:'2.1884',budget_usd:null,suggested_lot:null,scenario:null};
+ assert.equal(budgetLine({...base,reference_pct:'1',reference_budget_usd:'99.80',reference_lot:'0.09'}),'你沒設定單筆上限；以淨值 1%（約 99.80 USD）當單筆上限，手數約 0.09 手');
+ assert.match(budgetLine({...base,reference_budget_usd:'3.00',reference_lot:null}),/連最小手數都會超過/);
+ assert.match(budgetLine({...base,equity_pct:'0.6'}),/1% 參考內/);
+ assert.match(budgetLine({...base,stop_loss_usd:'50',budget_usd:'80'}),/這筆在上限內/);
+ assert.match(budgetLine({...base,equity_pct:null}),/依可承擔風險反算手數/);
+ assert.equal(adviceDraftDetails(base)[0],'打到停損約虧 218.40 USD · 占淨值 2.19%');
+});

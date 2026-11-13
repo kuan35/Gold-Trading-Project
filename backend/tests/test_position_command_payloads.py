@@ -70,3 +70,11 @@ def test_global_worker_event_cannot_bypass_limit_close_binding_check():
     exec(compile(ast.Module(body=[fn],type_ignores=[]),'<worker-test>','exec'),env)
     event=Message(ctidTraderAccountId=7,executionType=2,order=Message(orderId=456,positionId=123,closingOrder=False,clientOrderId='gd-x',orderType=2,tradeData=Message(tradeSide=2,volume=1025)))
     assert env['execution_result'](event)['status']=='UNKNOWN'
+
+
+def test_worker_refuses_position_tied_pending_closes_in_every_mode():
+    from pathlib import Path
+    source = Path('scripts/stream_ctrader_demo.py').read_text(encoding='utf-8')
+    assert "if closing and command.get('order_type') in ('LIMIT','STOP'):" in source
+    assert "raise ValueError('BOUND_PENDING_CLOSE_UNSUPPORTED')" in source
+

@@ -26,8 +26,13 @@ export type TradeAdvice = {
   equity_pct:string|null;
   budget_usd:string|null;
   suggested_lot:string|null;
+  // Only when no budget was set and the draft risks more than this share of equity.
+  reference_pct?:string|null;
+  reference_budget_usd?:string|null;
+  reference_lot?:string|null;
   scenario:null|{stop:number;target:number;ambiguous:number;expired:number;unknown:number};
  };
+ trigger?:null|{side:Side;price:string;relation:'ABOVE'|'BELOW'};
 };
 
 const long = '(?:做多|買進|買入|BUY)';
@@ -73,13 +78,28 @@ export function adviceRows(advice:TradeAdvice) {
  }));
 }
 
+const shortPct=(value:string)=>new Decimal(value).toDecimalPlaces(2).toFixed();
+
+// Says whether the lot is too large even when no budget was set: a common
+// 1% equity cap is a labelled reference and only ever shrinks the lot.
+export function budgetLine(draft:NonNullable<TradeAdvice['draft']>):string {
+ if(draft.budget_usd!==null){
+  if(draft.suggested_lot!==null)return `超出你設定的單筆上限 ${draft.budget_usd} USD，建議調到 ${draft.suggested_lot} 手（不要把停損放遠）`;
+  return `單筆上限 ${draft.budget_usd} USD${draft.stop_loss_usd!==null&&new Decimal(draft.stop_loss_usd).lte(draft.budget_usd)?'，這筆在上限內':''}`;
+ }
+ const cap=`以淨值 ${draft.reference_pct??'1'}%（約 ${draft.reference_budget_usd} USD）當單筆上限`;
+ if(draft.reference_budget_usd&&draft.reference_lot)return `你沒設定單筆上限；${cap}，手數約 ${draft.reference_lot} 手`;
+ if(draft.reference_budget_usd)return `你沒設定單筆上限；${cap}，連最小手數都會超過`;
+ if(draft.equity_pct!==null&&new Decimal(draft.equity_pct).lte(1))return '你沒設定單筆上限；這筆在常見的淨值 1% 參考內';
+ return '還沒設定單筆最多可虧多少，可在「依可承擔風險反算手數」填入';
+}
+
 export function adviceDraftDetails(draft:TradeAdvice['draft']):string[] {
  if(!draft) return [];
  const {scenario}=draft;
  return [
-  draft.stop_loss_usd===null?'停損情境損失資料不足':`停損情境損失 ${draft.stop_loss_usd} USD${draft.equity_pct===null?'':` · 淨值 ${draft.equity_pct}%`}`,
-  draft.budget_usd===null?'請依可承擔的損失設定風險預算。':`風險預算 ${draft.budget_usd} USD`,
-  ...(draft.suggested_lot===null?[]:[`可試算調整至 ${draft.suggested_lot} 手`]),
+  draft.stop_loss_usd===null?'停損損失資料不足':`打到停損約虧 ${draft.stop_loss_usd} USD${draft.equity_pct===null?'':` · 占淨值 ${shortPct(draft.equity_pct)}%`}`,
+  budgetLine(draft),
   ...(scenario?[`假設已進場，30 分鐘內先觸停損 ${scenario.stop} 組、先觸停利 ${scenario.target} 組、順序未知 ${scenario.ambiguous} 組、到期 ${scenario.expired} 組、資料不足 ${scenario.unknown} 組。`]:[]),
  ];
 }

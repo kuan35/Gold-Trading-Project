@@ -241,3 +241,28 @@ footer {padding:9px 30px}
 .broker-account-workspace .table-scroll thead th{position:sticky;top:0;z-index:2;background:linear-gradient(var(--surface),var(--surface)),var(--bg)}
 /* Pin the time/ID column only when there is room beside it. */
 @container (min-width:560px){.broker-account-workspace .table-scroll tr>:first-child{position:sticky;left:0;z-index:1;background:linear-gradient(var(--surface),var(--surface)),var(--bg)}.broker-account-workspace .table-scroll thead tr>:first-child{z-index:3}}
+/* 減碼: share of one position to close (position panel and chat card). */
+.close-percent{border:0;margin:0 0 10px;padding:0;min-width:0;display:flex;flex-direction:column;gap:8px}
+.close-percent legend{padding:0;margin-bottom:6px;font-weight:600}
+.close-percent [role=group]{display:flex;flex-wrap:wrap;gap:6px}
+.close-percent [role=group] button{min-height:34px;min-width:58px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.close-percent [role=group] button[aria-pressed=true]{border-color:var(--primary);background:var(--raised);color:var(--primary);font-weight:600}
+.close-percent label{display:flex;align-items:center;gap:8px;font-size:14px}
+.close-percent input{width:90px;min-height:34px;box-sizing:border-box}
+.close-percent small{color:var(--muted);line-height:1.5}
+.close-percent small[role=alert]{color:var(--negative)}
+/* 停損停利：整筆 vs 分批 */
+.protection-mode{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
+.protection-mode button{flex:1;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer}
+.protection-mode button[aria-pressed=true]{border-color:var(--primary);background:var(--raised);color:var(--ink);font-weight:600}
+.protection-legs{margin:4px 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.protection-legs ul{margin:6px 0;padding-left:18px}
+.protection-legs small{color:var(--muted)}
+/* 到價自動減碼 conditions */
+.close-legs{margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.close-leg-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.close-leg-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.close-leg-list li small{color:var(--muted)}
+.close-leg-list li small.negative{color:var(--negative)}
+.close-leg-list li button{margin-left:auto;min-height:30px;padding:4px 10px;font-size:13px}
+.close-legs>small{color:var(--muted);line-height:1.5}

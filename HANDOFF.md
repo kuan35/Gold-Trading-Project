@@ -1,3 +1,30 @@
+## 2026-11-13 — 到價自動減碼（分批停利停損／到價平倉，DEMO＋LIVE）；券商端掛單式平倉停用（Claude Code）
+
+- 使用者要求：限價平倉、停損停利可選 %（分批出場）、DEMO 與 LIVE 一起開放、實際測試後上線。AskUserQuestion 決定：分批出場；DEMO 與 LIVE 一起開；可在 DEMO 實際掛單測試後取消。
+- DEMO 實測（使用者同意）：以網站同一 API 掛一張分批停損（STOP 3959.19，0.05 手）與一張分批停利（LIMIT 3839.01，0.05 手），cTrader 回報的兩張訂單被記為 intent OPEN（不是平倉單），worker 的綁定檢查判 UNVERIFIED_CLOSE_ORDER 並立即自動取消，兩張皆 CANCELLED、部位不變。結論：綁部位的券商掛單式平倉（含舊有 DEMO 限價平倉）會變成反向開倉單，不安全。使用者再選「到價自動市價減碼」。
+- 後端：新增 `backend/close_legs.py`（CloseLegs、LegMonitor：本機條件，SQLite `private/broker_demo_legs.sqlite3`／`broker_live_legs.sqlite3`；ACTIVE→SENDING 原子認領，只送一次；部位消失兩次或方向改變作廢；中斷的 SENDING 標 UNKNOWN 不重送；被擋時 5 秒後重試）。`broker_orders.py` create_close 只收 MARKET（可 volume_pct／內部 volume_cents），LIMIT／STOP 422；新增 `trigger_close`；減碼上限扣除進行中條件。`app.py` DEMO／LIVE 各自 leg 端點與監看器（lifespan 啟停）。`live_orders.py` 傳遞同參數。worker `scripts/stream_ctrader_demo.py` 拒絕綁部位 LIMIT／STOP（`BOUND_PENDING_CLOSE_UNSUPPORTED`），撤回同日的 STOP 腳位與孤兒自動取消。`conversation_intent.py` PROTECT 支援「停利3850平一半」（`partial`／`pct`），「停利30%」不再被當成價格。
+- 前端（發布 checkout）：新增 `closeLegs.ts`、`CloseLegList.tsx`；`BrokerPositionActions.tsx`「整筆（cTrader）／分批（到價自動減碼）」兩種模式；`BrokerClosePanel.tsx`「到價自動平倉」（依價格在報價哪一側自動判斷停利或停損）；`ChatActionCard.tsx`／`accountActions.ts` 對話卡；`DeskAccountTray.tsx` 顯示進行中條件可取消；`ClosePercent.tsx` 預估手數與後端同捨入；`workspaceRefresh.css` 樣式。
+- 規則：根目錄、產品、發布 AGENTS.md 與 `docs/PEPPERSTONE_LIVE.md` 改寫 LIVE 平倉規則（使用者 11/13 決定；券商端掛單式平倉停用）；`API_CONTRACT.md` 11/13 段。
+- 瀏覽器實測（DEMO）：設定遠離現價的到價停利（不會觸發）→ 帳戶區顯示「等待到價」→ 取消條件 → CANCELLED；平倉視窗輸入高於買進價的價格自動判為到價停損並建立草稿後取消；過程對券商送出 0 筆草稿／確認。到價後的實際觸發只做了單元測試（沿用已實測可成交的市價減碼路徑），尚未在 DEMO 真的觸發一次。
+- 待辦：DEMO 實際觸發一次到價條件；LIVE 本筆停損占淨值顯示「資料不足」待查。
+
+## 2026-11-13 — 修 DEMO 報價中斷（殘留連線程式）＋減碼依比例平倉（Claude Code）
+
+- 連線問題：使用者截圖顯示「等待即時報價」、DEMO 淨值空白。原因是先前以 Stop-Process 強制重啟後端時，`scripts.stream_ctrader_demo` 子程式（含 venv 啟動器）沒有一起結束；父程式消失後子程式寫不出資料也不退出，仍佔著 cTrader DEMO 連線。當時同時有 11:46、13:10、14:11 三組連線搶同一帳戶。處理：先確認父程式已不存在再結束兩組殘留程式；`scripts/stream_ctrader_demo.py` 新增 `parent_gone()`：stdout 寫入失敗或 stdin 收到 EOF（父程式結束）就退出，DEMO、LIVE 唯讀、LIVE 交易三種模式都適用（唯讀 LIVE 只丟棄 stdin 內容，不派送指令）。實測：強制結束後端後 6 秒內子程式自行退出、無殘留；重啟後 DEMO CONNECTED、報價 CURRENT、只有一組連線。
+- 減碼：`backend/broker_orders.py` `create_close(..., volume_pct=)` 依比例算平倉量並對齊券商最小手數／級距（同距離保留較多），平倉量與剩餘量都須 ≥ 最小手數，只支援市價；草稿新增 `partial`／`position_lot`／`remaining_lot`／`close_pct`；確認時核對整個部位數量，指令帶 `position_volume_cents`。`scripts/ctrader_account_payloads.py` `close_request_args` 允許部分數量但要求部位仍為審核時的數量。`backend/live_orders.py` 傳遞同一參數（LIVE 限價平倉仍停用）。`backend/app.py` `BrokerCloseInput.volume_pct`。`backend/conversation_intent.py` CLOSE 新增 `pct`（30%、百分之25、三成、一半、四分之一），「平三成」也視為指令，問句與「剛剛減碼了」不產生卡片。
+- 前端（發布 checkout）：新增 `ClosePercent.tsx`（25%／50%／75%／全部＋自訂，預估手數）；`BrokerClosePanel.tsx` 按鈕改「平倉／減碼」，減碼時停用限價、草稿顯示「減碼 X 手（約 Y%），保留 Z 手」；`ChatActionCard.tsx`／`accountActions.ts` 對話卡帶入比例、標題「減碼」、可改比例；`workspaceRefresh.css` 比例選單樣式；測試 `broker-close`、`account-actions` 與 e2e `peer-ui` 按鈕名稱更新。
+- 驗證：發布後端 `pytest -q` 1131 passed、1 skipped；產品後端 `pytest -q` 1131 passed、1 skipped；前端 `npm test` 252 passed，`npm run build`、`npm run build:pages` 成功。瀏覽器唯讀實測：帳戶分頁開啟平倉視窗、選 50% 顯示「約 0.1 手（持有 0.2 手）」、按取消關閉；未建立草稿、未送任何委託。
+- 待辦：減碼尚未在 DEMO 實際成交驗證（需使用者本人按確認）；部分限價平倉未開放。尚未提交、尚未推送。
+
+## 2026-11-13 — 委託評估白話化：沒設預算也判斷手數、等待講出價位（Claude Code）
+
+- 使用者回報「這筆委託評估」首段：「未提供風險預算，無法判定手數是否合適。建議保留做空觀察方向，暫緩確認市價進場；若超出自身預算，應縮小手數，不擴大停損。」來源是 Codex 草稿評估（SELL 市價 0.2 手、停損約虧 218.40 美元＝淨值 2.1884%）。問題：沒設預算就不判斷手數、「暫緩」沒說等什麼、把提示詞規則「若超出預算…不擴大停損」照抄、書面詞多。
+- 後端：`trade_advice.py` 新增 `trigger`（區間內、該方向尚未有訊號時的五分K確認收盤價，如 SELL 3904.03）與 draft 參考欄位；`app.py` 在使用者沒填預算且停損占淨值 >1% 時，以淨值 1% 反算參考手數（只會比原手數小，不建議加大）；`live_assistant.py` 新 fact `advice.budget`（「手數偏大（停損占淨值超過常見的單筆1%至2%參考）」＋參考手數＋去哪填上限）與 `advice.trigger`（「五分K收盤跌破3904.03」），淨值比例取兩位小數，草稿評估提示改成：直接寫手數結論、等待要說等什麼價位、不寫「若超出預算」假設句、不貼整串歷史狀態、口語第二人稱；`case_scenarios.py`／`scenario_risk.py` 去掉「名目」「擬進場」；`case_context.py` 的 `history_side_state` 改做多／做空。
+- 前端（發布 checkout）：`tradeAdvice.ts` 新增 `budgetLine`（沒預算時也說手數偏大並給參考手數）、草稿風險改「打到停損約虧 X USD · 占淨值 2.19%」；`TicketRiskPanel.tsx` 欄位名改「單筆最多可虧 USD／淨值 %」；`draftAgent.ts` 評估提問加入手數與等待條件。
+- 實測（同一快照重放，用本人 Codex／Claude Code 額度，未建立或送出任何委託）：Codex 4/4、Claude 4/4 首次即通過，首段皆寫出「手數偏大…約0.09手」「等五分K收盤跌破3904.03再進」「約虧218.40美元、占淨值2.19%」。Claude 後段偶爾仍偏長、照貼歷史狀態句（已加提示，未加硬性檢查以免多一次重試）。
+- 指令／結果：產品 `pytest -q backend/tests` 1111 passed、1 skipped；發布後端 `pytest -q` 1111 passed、1 skipped；前端 `npm test` 250 passed，`npm run build`、`npm run build:pages` 成功。`API_CONTRACT.md` 新增 11/13 段。
+- 待辦：Claude 後段長度；RQ3 一週實驗頁延後。尚未提交、尚未推送。
+
 ## 2026-11-13 — Agent 交易台擴充：持倉、對話確認卡、歷史勝率、網路搜尋、官方數據、紀錄版面（Claude Code）
 
 - 依使用者 11/12 決定（AGENTS.md 已記錄）：對話可為平倉／撤單／改停損停利產生確認卡（DEMO 與 LIVE），使用者先按「檢查」建草稿、再按「確認」才走既有 confirm；模型收到去識別化持倉；「歷史勝率」須附樣本數；總經新聞可由 CLI 網路搜尋並由後端核對數字。

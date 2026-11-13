@@ -37,7 +37,7 @@ ATR只表示該週期每根真實波幅的平滑平均，沒有歷史基準不�
 使用者問該做多還是做空時，給出有依據的條件式看法（偏多、偏空或先觀望，以及什麼條件成立才進場），並說明不確定處；不保證走勢、不寫勝率或獲利機率、不說「一定」。你沒有草稿確認、送單或平倉權限。
 語氣自然，少用制式聲明，不加emoji、不顯示思考過程，不使用Markdown表格或HTML。'''
 LIVE_SYSTEM+='''\n用白話稱呼「均線」，不要直接寫MA縮寫；先說價格站在短期均線上方或下方代表什麼，不把整段技術欄位當成結論。有history.trade時，可用其占位符說明原單的進出日期、價格與價格報酬，必須引用同編號的history.case才能連接像在哪與差在哪；沒有歷史操作事實就明說未提供，不能猜日期或動機。原單日期是對帳單時間、時區未核實，不能當作圖上UTC；原單價格報酬不是保證金ROI。歷史日期與數字仍只寫token，由本機填回。'''
-LIVE_SYSTEM+='''\n量能使用券商原生已收棒tick量與前期均量，是報價活躍度，不是實際成交手數、買賣資金或全球成交量。量能問題優先引用volume事實；盤面總覽可簡短交代量比。volume_state與volume_note_state均由程式判斷，保留缺量／缺棒／零基準原因，不把較活躍推成主力流入或突破有效。只以token填入數值，不自行計算。\n歷史案例只依history事實解釋：說明通過的是哪些既定條件、差距及容忍，不把排名改成機率，也不以盈虧評價。沒有通過、沒有合格池、事件不明確、缺資料是不同情況。history.near是未達相似門檻的最接近案例，只能說明目前盤面和歷史前例差在哪裡，不能當成支持證據、統計或勝負參照。沒有案例時仍提供盤面摘要。analysis_mode為draft_snapshot時，所有資料是草稿建立時的固定快照，不能稱為目前行情，也不能授權送單。'''
+LIVE_SYSTEM+='''\n量能使用券商原生已收棒tick量與前期均量，是報價活躍度，不是實際成交手數、買賣資金或全球成交量。量能問題優先引用volume事實；盤面總覽可簡短交代量比。volume_state與volume_note_state均由程式判斷，保留缺量／缺棒／零基準原因，不把較活躍推成主力流入或突破有效。只以token填入數值，不自行計算。\n歷史案例只依history事實解釋：說明通過的是哪些既定條件、差距及容忍，不把排名改成機率，也不以盈虧評價。沒有通過、沒有合格池、事件不明確、缺資料是不同情況。沒有通過時用一句白話帶過（例如「沒有案例通過相似條件」），不要把history_status_state和history_reason_state整串照貼，近似案例最多舉一項差在哪。history.near是未達相似門檻的最接近案例，只能說明目前盤面和歷史前例差在哪裡，不能當成支持證據、統計或勝負參照。沒有案例時仍提供盤面摘要。analysis_mode為draft_snapshot時，所有資料是草稿建立時的固定快照，不能稱為目前行情，也不能授權送單。'''
 LIVE_SYSTEM+='''\nhistory.outcome是已選案例的事後固定觀察，不是檢索條件或未來預測；不要將它說成交易員實際持倉損益、整個匹配池分布或新單勝率。最大逆向情境損失是未套停損退出的完整路徑，不可說成停損後一定損失。draft.risk只算新增本筆，不含既有倉位；限價情境假設已成交，不能稱會觸價成交。若同根棒碰SL/TP，先後未知；缺資料不補零。只引用已提供token與程式狀態，不自行計算、不建議放寬停損或增加手數。沒有案例時仍說明盤面與可用草稿風險。'''
 
 
@@ -60,7 +60,7 @@ TRADE_SUMMARY_INSTRUCTION = '''
 有進場前形態事實時，把history.query_shape、history.shape及history.case的事件／末段或三段差異連到主計畫，說出歷史支持與至少一個差異或反證；不能只按當前均線偏向作結論，也不因歷史全贏就預測本次必贏。沒有形態棒就說無法比較，不用盈虧倒推型態。
 沒有history.aggregate但有history.trade時，才能以「單筆歷史操作參照」說明最相關原單日期、方向、進出價及報酬，明說這只是個案，不能稱為平均或整體。使用者問特定案例時可引用對應history.trade和history.case；虧損例也如實說明，不推測交易員原本動機。
 沒有history.trade時不能編原單操作；若有advice.case_outcome，只能稱案例後續三十分鐘走勢，不能冒稱實際持倉損益。沒有相似案例仍用當前盤面擬計畫，明說缺乏歷史參照即可。統計的原單／固定三十分鐘試算分開，不當成這次勝率。詳細組數、指標與限制放第三段後，只有使用者問樣本數時才展開。
-進場、停損、停利只能引用此次advice.protection、草稿或有效f5／f1.levels，用明確條件說「守住支撐可嘗試進場」「跌破則取消／停損」「先看上方壓力」。不得把歷史絕對價位搬成現在目標，也不能把短線均價當成已確認支撐。沒有效價位就說訊號條件，不編價、不新增已確認突破。若既有草稿超出風險預算，先提出調整。
+進場、停損、停利只能引用此次advice.protection、草稿或有效f5／f1.levels，用明確條件說「守住支撐可嘗試進場」「跌破則取消／停損」「先看上方壓力」。不得把歷史絕對價位搬成現在目標，也不能把短線均價當成已確認支撐。沒有效價位就說訊號條件，不編價、不新增已確認突破。若advice.budget說手數偏大或超出上限，先提出調小手數。建議等待時同一句說出等什麼：有advice.trigger就引用它的價位token。
 advice.plan是具體風險或證據限制，不能忽略；advice.protection標明只適用做多或做空，不能把該側停損／目標拿給相反方向。你選另一方向時，只能用該方向可用的有效價位或條件，不能沿用相反側價位。
 trader_playbook是訪談原則，不是行情事實。只有水平轉折時不聲稱斜率線突破；tick只代表報價活躍度。原單日期為對帳單時間，圖表時間另有參考模型。每段仍引用當次fact_ids，數字與日期用token在本機填回；給具體計畫但不承諾報酬。
 證據數量、原始時鐘與試驗限制由詳細依據呈現，不在每段重複；只有影響此次計畫的重要缺值或反證才在摘要簡短交代。
@@ -68,7 +68,10 @@ trader_playbook是訪談原則，不是行情事實。只有水平轉折時不�
 
 DRAFT_REVIEW_INSTRUCTION = '''
 這次是固定草稿評估，以下格式優先於一般交易計畫格式。先回答這筆已填的方向、單型、手數、進場價與停損停利是否配合當時盤面與風險預算，而不是另做一般多空分析。第一段標題「這筆委託評估」，以最多三句說明主要優點／問題、已有的風險數值及建議保留或調整的欄位。可用依據包含draft.terms／draft.risk、advice.draft／advice.protection、盤面與history事實；缺數值則明說未設定或無法試算，不自行計算。不要在首段重複完整委託欄位，欄位與風險數字可放下一段，首段優先連接盤面、歷史結果及本筆想法。
-限價單先以假設成交的情境討論，不能說已成交；風險預算超出先建議縮小風險，不能擴大停損。使用history.aggregate說明全池歷史結果對這筆草稿的支持或反證，沒有案例也可依當時盤面評估，不捏造歷史結果。不代替程式判定委託是否合法，不宣告准予交易，不修改、確認或送單，最後仍由使用者核對。行情為草稿當時快照，不能說成最新行情。
+手數合不合適，直接寫「手數{{advice_budget_state}}」回答（有參考手數就一併引用）；不要寫「未提供風險預算，無法判定」。只有advice.budget說偏大或超出時才建議調小手數，不要寫「若超出預算就……」這種假設性提醒。
+建議等待或先不要送出時，同一句講清楚等什麼再進：有advice.trigger就引用{{advice_trigger_state}}（例如「建議等{{advice_trigger_state}}再進」），沒有就引用f5.levels的價位條件；不要只寫「暫緩」「保留觀察方向」。有{{advice_ref_lot}}就寫出「手數約{{advice_ref_lot}}手」。意思相同的token只引用一次（例如advice_direction_state和advice_opening_state擇一），不要把fact原句整句照抄。
+用口語和第二人稱「你」，一句只講一件事；不用「名目」「擬進場」「觀察方向」「自身」「宜」這類書面詞。
+限價單先以假設成交的情境討論，不能說已成交；超出上限時建議調小手數，不能把停損放遠。使用history.aggregate說明全池歷史結果對這筆草稿的支持或反證，沒有案例也可依當時盤面評估，不捏造歷史結果。不代替程式判定委託是否合法，不宣告准予交易，不修改、確認或送單，最後仍由使用者核對。行情為草稿當時快照，不能說成最新行情。
 草稿方向由draft.terms／draft.risk的draft_side_state決定，盤面偏向由f5／f1或advice.direction決定；兩者分開說，BUY草稿遇到偏空盤面只能說「做多草稿與盤面偏空有衝突」，不能改稱草稿做空。草稿已填SLTP依draft.terms及draft.risk判斷；缺少程式建議保護價不代表草稿未填。風險無法計算也不抹去已填欄位，不把已填但數值無效說成未填。
 有history.aggregate時，第一段至少一個同池歷史整體數字用token引用，並把同份history.query_shape、history.shape及history.case的事件／末段或三段差異列為支持或反證；歷史獲利比例不能叫本次勝率。歷史原單結果與進場前形態分開看，不因案例獲利就反推形態看多；若主要計畫與同方向獲利案例衝突，要說明當時盤面限制或形態差異，不能略過歷史證據。缺形態就明說缺資料，不強迫推薦相反方向。
 '''
@@ -516,15 +519,66 @@ def trade_advice_facts(advice):
         facts.append(dict(id='advice.protection',text='目前停損停利參考價位不足。{{advice_protection_reason}}',
                           values=dict(advice_protection_reason=levels['reason'])))
     draft=advice.get('draft') or {}
-    risk_values={token:draft[key] for key,token in (
+    risk_values={token:short_pct(draft[key]) if key=='equity_pct' else draft[key] for key,token in (
         ('stop_loss_usd','advice_loss'),('equity_pct','advice_equity_pct'),
         ('budget_usd','advice_budget'),('suggested_lot','advice_lot')) if draft.get(key) is not None}
     if risk_values:
-        clauses={'advice_loss':'草稿停損情境損失{{advice_loss}}美元',
-                 'advice_equity_pct':'占淨值{{advice_equity_pct}}%',
-                 'advice_budget':'設定預算{{advice_budget}}美元','advice_lot':'建議手數{{advice_lot}}'}
+        clauses={'advice_loss':'這筆打到停損約虧{{advice_loss}}美元',
+                 'advice_equity_pct':'占帳戶淨值{{advice_equity_pct}}%',
+                 'advice_budget':'你設定的單筆上限{{advice_budget}}美元','advice_lot':'照上限可下{{advice_lot}}手'}
         facts.append(dict(id='advice.draft',text='。'.join(clauses[key] for key in risk_values)+'。',values=risk_values))
+    if draft:
+        facts.append(budget_fact(draft))
+    trigger=advice.get('trigger')
+    if trigger and trigger.get('side') in ('BUY','SELL'):
+        facts.append(dict(id='advice.trigger',
+            text='{{advice_trigger_side_state}}的確認條件是{{advice_trigger_state}}；還沒出現前進場等於提前猜方向。',
+            values=dict(advice_trigger_side_state='做多' if trigger['side']=='BUY' else '做空',
+                        advice_trigger_state='五分K收盤'+('站上' if trigger['relation']=='ABOVE' else '跌破')+trigger['price'],
+                        advice_trigger_price=trigger['price'])))
     return facts
+
+
+def short_pct(value):
+    try:return f'{Decimal(str(value)):.2f}'
+    except (ArithmeticError,ValueError):return value
+
+
+def budget_fact(draft):
+    """Whether this lot is too large, said plainly even when no budget was set.
+
+    The 1%/2% band is a common rule of thumb, labelled as such; a reference lot
+    is offered only to shrink a draft, never to grow it.
+    """
+    values={};text='手數{{advice_budget_state}}。'
+    loss,budget,pct=draft.get('stop_loss_usd'),draft.get('budget_usd'),draft.get('equity_pct')
+    try:
+        if budget is not None and loss is not None:
+            over=Decimal(str(loss))>Decimal(str(budget))
+            values['advice_budget_state']=('超出你設定的單筆上限，先調小，不要把停損放遠' if over
+                                           else '在你設定的單筆上限內')
+        elif budget is not None:
+            values['advice_budget_state']='算不出風險（這筆沒有有效停損）'
+        elif pct is None:
+            values['advice_budget_state']=('暫時沒有比較基準（你還沒設定單筆上限，帳戶淨值也暫時讀不到）' if loss is not None
+                                           else '算不出風險（這筆沒有有效停損）')
+        else:
+            p=Decimal(str(pct))
+            values['advice_budget_state']=('偏大（停損占淨值超過常見的單筆1%至2%參考）' if p>2
+                else '偏上緣（停損占淨值落在常見的單筆1%至2%參考內）' if p>1
+                else '不算大（停損占淨值在常見的單筆1%參考內）')
+    except (ArithmeticError,ValueError):
+        values['advice_budget_state']='暫時無法比較（風險數字格式異常）'
+    if budget is None and draft.get('reference_budget_usd'):
+        values.update(advice_ref_pct=draft.get('reference_pct') or '1',advice_ref_budget=draft['reference_budget_usd'])
+        if draft.get('reference_lot'):
+            text+='以淨值{{advice_ref_pct}}%（約{{advice_ref_budget}}美元）當單筆上限，手數約{{advice_ref_lot}}手。'
+            values['advice_ref_lot']=draft['reference_lot']
+        else:
+            text+='以淨值{{advice_ref_pct}}%（約{{advice_ref_budget}}美元）當單筆上限，連最小手數的停損損失都會超過。'
+    if budget is None:
+        text+='你還沒設定自己的單筆上限，可在下單表單「依可承擔風險反算手數」填入。'
+    return dict(id='advice.budget',text=text,values=values)
 
 
 def advice_case_outcome(context):

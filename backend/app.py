@@ -18,6 +18,7 @@ from .live_candidate_profile import profile_from_live_snapshot
 from .dual_path_retrieval import profile_from_live_dual_snapshot, METHOD as DUAL_METHOD, unavailable as dual_unavailable
 from .context_retrieval import METHOD as CONTEXT_METHOD, unavailable as context_unavailable
 from .broker_orders import BrokerOrders
+from .close_legs import CloseLegs,LegMonitor
 from .assistant import respond, llm_enabled, explain_draft, model_configuration
 from .personal_rules import validate_rules, evaluate_rules
 from .technical import analyze as technical_analysis
@@ -56,9 +57,9 @@ import atexit
 
 @asynccontextmanager
 async def _local_lifespan(_app):
-    alert_monitor.start();live_alert_monitor.start()
+    alert_monitor.start();live_alert_monitor.start();demo_leg_monitor.start();live_leg_monitor.start()
     try:yield
-    finally:alert_monitor.stop();live_alert_monitor.stop()
+    finally:alert_monitor.stop();live_alert_monitor.stop();demo_leg_monitor.stop();live_leg_monitor.stop()
 
 
 app=FastAPI(title='Gold Trading Project',version='0.1.0',lifespan=_local_lifespan)
@@ -66,6 +67,14 @@ engine=Engine()
 CASE_DATA_ROOT=case_data_root()
 broker_orders=BrokerOrders(demo_market_stream)
 live_broker_orders=LiveBrokerOrders(live_trade_stream)
+# 到價自動減碼 (2026-11-13): confirmed conditions are kept per environment and fire
+# the native market close; the monitors only read each environment's own cache.
+demo_close_legs=CloseLegs(broker_orders,ROOT/'private'/'broker_demo_legs.sqlite3',environment='demo')
+live_close_legs=CloseLegs(live_broker_orders,ROOT/'private'/'broker_live_legs.sqlite3',environment='live')
+broker_orders.legs,live_broker_orders.legs=demo_close_legs,live_close_legs
+demo_leg_monitor=LegMonitor(demo_close_legs,lambda:demo_market_stream.snapshot())
+live_leg_monitor=LegMonitor(live_close_legs,lambda:live_trade_stream.snapshot())
+atexit.register(demo_leg_monitor.stop);atexit.register(live_leg_monitor.stop)
 analysis_snapshots=SnapshotStore()
 analysis_history=AnalysisHistory(ROOT/'private'/'analysis_history')
 case_forward_store=HistoricalOutcomeStore(CASE_DATA_ROOT)
@@ -205,14 +214,22 @@ class BrokerConfirmInput(Body):
     idempotency_key:str=Field(min_length=1,max_length=128)
 
 
+class LegDraftInput(Body):
+    kind:Literal['TP','SL']
+    trigger_price:str=Field(min_length=1,max_length=30)
+    volume_pct:str|None=Field(default=None,max_length=10)
+
+
 class CloseInput(Body):
     confirmed:bool
     idempotency_key:str=Field(min_length=1,max_length=128)
 
 
 class BrokerCloseInput(Body):
-    order_type:Literal['MARKET','LIMIT']='MARKET'
+    order_type:Literal['MARKET','LIMIT','STOP']='MARKET'  # LIMIT=分批停利, STOP=分批停損 (closing legs)
     limit_price:str|None=Field(default=None,max_length=30)
+    stop_price:str|None=Field(default=None,max_length=30)
+    volume_pct:str|None=Field(default=None,max_length=10)  # 減碼 percentage; None closes the whole position
 
 
 class ReplayManagementInput(Body):
@@ -510,6 +527,9 @@ def _live_retrieval(snapshot: dict, side: str, method: str = CONTEXT_METHOD) -> 
     return result, query
 
 
+REFERENCE_RISK_PCT = Decimal('1')  # common per-trade cap, shown only as a labelled reference
+
+
 def _advice_costs(snapshot=None):
     """Configured round-trip costs, else a labeled estimate from this quote.
 
@@ -551,6 +571,13 @@ def _frozen_trade_advice(snapshot, query, side, draft, now):
         exceeds = loss is not None and budget is not None and Decimal(loss) > Decimal(budget)
         risk = dict(stop_loss_usd=loss, equity_pct=current['stop_equity_pct'], budget_usd=budget,
                     over_budget=exceeds, suggested_lot=sizing['lot'] if exceeds else None)
+        pct = current['stop_equity_pct']
+        # No budget of the trader's own: compare against a common 1%-of-equity cap,
+        # and only ever to suggest a smaller lot, never a larger one.
+        if budget is None and pct is not None and Decimal(pct) > REFERENCE_RISK_PCT:
+            reference = size_for_risk(snapshot, draft, equity_pct=str(REFERENCE_RISK_PCT), now=now)
+            risk.update(reference_pct=str(REFERENCE_RISK_PCT), reference_budget_usd=reference['budget_usd'],
+                        reference_lot=reference['lot'] if reference['status'] == 'AVAILABLE' else None)
         if preview['status'] == 'AVAILABLE':
             scenario = dict(side=draft['side'], entry=preview['entry_price'],
                             sl=(preview.get('sl') or {}).get('price'), tp=(preview.get('tp') or {}).get('price'))
@@ -976,6 +1003,42 @@ def broker_demo_close_draft(request:Request,position_id:str,body:BrokerCloseInpu
     if not _local_broker_access(request):
         return JSONResponse(status_code=403,content={'detail':'DEMO 平倉僅供本機確認'})
     return broker_orders.create_close(demo_market_stream.snapshot(),position_id,**(body.model_dump() if body else {}))
+
+
+def _legs_for(request:Request,environment:str):
+    if not _local_broker_access(request):raise HTTPException(403,'到價自動減碼僅供本機使用')
+    if environment=='live':return live_close_legs,live_trade_stream.snapshot()
+    return demo_close_legs,demo_market_stream.snapshot()
+
+
+def _leg_routes(environment:str,prefix:str):
+    def draft(request:Request,position_id:str,body:LegDraftInput):
+        legs,snapshot=_legs_for(request,environment)
+        return JSONResponse(content=legs.create_draft(snapshot,position_id,**body.model_dump()),headers={'Cache-Control':'no-store'})
+    def confirm(request:Request,draft_id:str,body:BrokerConfirmInput):
+        legs,snapshot=_legs_for(request,environment)
+        return JSONResponse(content=legs.confirm(draft_id,body.revision,body.idempotency_key,snapshot),headers={'Cache-Control':'no-store'})
+    def drop(request:Request,draft_id:str):
+        legs,_snapshot=_legs_for(request,environment)
+        return JSONResponse(content=legs.cancel_draft(draft_id),headers={'Cache-Control':'no-store'})
+    def listing(request:Request):
+        legs,snapshot=_legs_for(request,environment)
+        key=(snapshot.get('account') or {}).get('account_key')
+        return JSONResponse(content=dict(environment=environment,items=legs.list(key)),headers={'Cache-Control':'no-store'})
+    def cancel(request:Request,leg_id:str):
+        legs,snapshot=_legs_for(request,environment)
+        key=(snapshot.get('account') or {}).get('account_key')
+        if not key:raise HTTPException(409,'帳戶識別尚未就緒')
+        return JSONResponse(content=legs.cancel(leg_id,key),headers={'Cache-Control':'no-store'})
+    app.post(f'{prefix}/positions/{{position_id}}/leg-draft')(draft)
+    app.post(f'{prefix}/legs/drafts/{{draft_id}}/confirm')(confirm)
+    app.post(f'{prefix}/legs/drafts/{{draft_id}}/cancel')(drop)
+    app.get(f'{prefix}/legs')(listing)
+    app.post(f'{prefix}/legs/{{leg_id}}/cancel')(cancel)
+
+
+_leg_routes('demo','/api/broker')
+_leg_routes('live','/api/live')
 
 
 @app.post('/api/broker/positions/{position_id}/protection-draft')

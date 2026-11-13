@@ -141,7 +141,9 @@ def _negated_side(text: str) -> bool:
 
 
 _HOLDING = r'空單|多單|持倉|部位|倉位|這筆單|我的單'
-_PROTECT_LEVEL = r'\s*(?:移到|移至|改成|改為|改到|調到|調整到|設在|設為|設到|設|改|到|:|=)?\s*(' + _NUMBER + ')'
+_LEVEL_LABELS = ('停損', '止損', '停利', '止盈', '(?<![a-z])sl(?![a-z])', '(?<![a-z])tp(?![a-z])')
+# A share such as 「停利30%」「停損三成」 is not a price.
+_PROTECT_LEVEL = r'\s*(?:移到|移至|改成|改為|改到|調到|調整到|設在|設為|設到|設|改|到|:|=)?\s*(' + _NUMBER + r')(?!\s*(?:[%％]|成))'
 
 
 def _account_action(text: str) -> dict | None:
@@ -155,16 +157,42 @@ def _account_action(text: str) -> dict | None:
             if len(set(found)) == 1 and _positive_string(found[0]):
                 levels[field] = _positive_string(found[0])
         if levels:
-            return dict(kind='PROTECT', side=side, price=None, all=False, partial=False, **levels)
+            # 「停利3850平一半」: a 分批 leg for that share instead of the whole-position level.
+            pct = _close_pct(re.sub('(?:' + '|'.join(_LEVEL_LABELS) + ')' + _PROTECT_LEVEL, ' ', text))
+            leg = pct is not None and pct != '100'
+            return dict(kind='PROTECT', side=side, price=None, all=False, partial=leg, pct=pct if leg else None, **levels)
         return None
     if re.search(r'撤單|撤掉|撤銷|刪掉掛單|取消(?:既有|券商|這張|這筆|全部|所有)?(?:\S{0,6})?(?:掛單|委託|訂單)', text):
         prices = re.findall(_NUMBER, text)
         return dict(kind='CANCEL', side=side, price=_positive_string(prices[0]) if len(prices) == 1 else None,
                     all=bool(re.search(r'全部|所有', text)), partial=False)
-    if re.search(r'平倉|平掉|出場|砍掉|砍單|全平|平一半|平半|減碼', text):
-        return dict(kind='CLOSE', side=side, price=None, all=bool(re.search(r'全部|全平|所有', text)),
-                    partial=bool(re.search(r'一半|部分|平半|減碼', text)))
+    if re.search(r'平倉|平掉|出場|砍掉|砍單|全平|平一半|平半|減碼|減倉|平\s*(?:[1-9]|[一二兩三四五六七八九])\s*成|平\s*\d{1,3}(?:\.\d+)?\s*[%％]|平\s*[三四]分之[一二三]', text):
+        pct = _close_pct(text)
+        whole = bool(re.search(r'全部|全平|所有', text)) and pct is None
+        return dict(kind='CLOSE', side=side, price=None, all=whole,
+                    partial=pct != '100' and not whole and (pct is not None or bool(re.search(r'一半|部分|平半|減碼|減倉', text))),
+                    pct=pct)
     return None
+
+
+_TENTHS = {'一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9}
+_FRACTIONS = {'四分之一': '25', '三分之一': '33', '三分之二': '67', '四分之三': '75'}
+
+
+def _close_pct(text: str) -> str | None:
+    """減碼 share as a percentage string: 30%、百分之30、三成、一半、四分之一."""
+    found = re.search(r'(\d{1,3}(?:\.\d+)?)\s*[%％]|百分之\s*(\d{1,3}(?:\.\d+)?)', text)
+    if found:
+        value = Decimal(found.group(1) or found.group(2))
+        return format(value.normalize(), 'f') if 0 < value <= 100 else None
+    tenths = re.search(r'([1-9]|[一二兩三四五六七八九])\s*成', text)
+    if tenths:
+        digit = tenths.group(1)
+        return str((int(digit) if digit.isdigit() else _TENTHS[digit]) * 10)
+    fraction = next((pct for word, pct in _FRACTIONS.items() if word in text), None)
+    if fraction:
+        return fraction
+    return '50' if re.search(r'一半|平半', text) else None
 
 
 def _missing(fields: dict) -> list[str]:
@@ -201,10 +229,10 @@ def interpret_message(message: str, draft: dict | None = None,
     # 2026-11-12: imperative close/cancel/protect requests become a card the
     # user confirms; questions about them stay discussion.
     asking = bool(re.search(r'要不要|該不該|能不能|可不可以|會怎樣|會不會|是否|應該|建議|什麼時候|何時|為什麼|嗎|呢|[?？]', text))
-    narrated = bool(re.search(r'(?:已經|已|剛剛|剛)\S{0,4}(?:平倉|出場|撤單)|(?:平倉|出場|撤單)了', text))
+    narrated = bool(re.search(r'(?:已經|已|剛剛|剛)\S{0,4}(?:平倉|出場|撤單|減碼|減倉|平掉)|(?:平倉|出場|撤單|減碼|減倉|平掉)了', text))
     action = None if educational or asking or narrated else _account_action(text)
     if action:
-        labels = {'CLOSE': '平倉', 'CANCEL': '取消掛單', 'PROTECT': '修改停損停利'}
+        labels = {'CLOSE': '減碼' if action.get('partial') else '平倉', 'CANCEL': '取消掛單', 'PROTECT': '修改停損停利'}
         return result('ACCOUNT_ACTION', action=action,
                       explanation=f'已準備{labels[action["kind"]]}確認卡；按確認前不會送出。')
     sides = _sides(text)

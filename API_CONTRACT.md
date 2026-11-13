@@ -470,3 +470,20 @@ Results retain the standard case response, add `retrieval_method`, `hour_path_ra
 - gold-chat：新聞或「公布值／最新」類問題且供應者為 claude_code／codex 時，先以 CLI 網路搜尋（Claude 只開 WebSearch、WebFetch；Codex 只開 web_search）產生附來源段落；後端自行抓取引用網址（https、非私網、2MB、10 秒），段落中每個數字須出現在引用頁面，否則移除。成功時 `analysis_mode:'web_research'`、`web_sources:string[]`；失敗時 `web_research_status` 說明原因並回到原官方排程回答。
 - 新 fact `macro.data`：BLS 公布值（CPI 月增／年增、核心 CPI 月增、非農增減、失業率；無 `BLS_API_KEY` 用 v1，快取 6 小時）。只在問題提到 CPI／通膨／非農／就業／失業／PCE／數據／公布時加入 gold-chat 或含總經的 live-chat；不是市場預期。
 - 回覆保存新增 `attempts`、`section_rejections`、`web_research_status`、`web_sources`。
+
+2026-11-13 委託評估白話化：
+- `trade_advice` 新增 `trigger:null|{side,price,relation:'ABOVE'|'BELOW'}`：盤面仍在區間、該方向尚未出現訊號時，五分K收盤要站上（區間上緣＋緩衝）或跌破（區間下緣－緩衝）的確認價；已出現該方向訊號或缺區間資料時為 null。
+- `trade_advice.draft` 新增可選 `reference_pct`、`reference_budget_usd`、`reference_lot`：只在使用者沒填風險預算、且本筆停損占淨值超過 1% 時，以淨值 1% 反算參考手數（只會比原手數小，不建議加大）；最小手數也超過時 `reference_lot` 為 null。1%／2% 是常見參考，不是規定。
+- 新 fact `advice.budget`（`advice_budget_state`：手數偏大／偏上緣／不算大／超出或在你設定的上限內／無法比較，及參考手數 token）與 `advice.trigger`（`advice_trigger_state` 如「五分K收盤跌破3904.03」）。`advice.draft`、`draft.risk` 改口語（「打到停損約虧」「試算進場價」），`advice_equity_pct` 取兩位小數，`history_side_state` 改為做多／做空。
+
+2026-11-13 減碼（依比例部分平倉）與報價子程式：
+- `POST /api/broker/positions/{id}/close-draft` 與 `/api/live/positions/{id}/close-draft` 新增可選 `volume_pct`（字串，0<比例≤100；省略或 100 為整筆）。後端依券商最小手數／級距取最接近的手數（同距離時保留較多），平倉量與剩餘量都須 ≥ 最小手數，否則 422；減碼只支援市價。草稿新增 `partial`、`position_lot`、`remaining_lot`、`close_pct`，`lot` 為本次平倉手數。確認時重新核對整個部位的數量與方向；送給 worker 的指令另帶 `position_volume_cents`，worker 只在部位仍是該數量時送 `ProtoOAClosePositionReq`（部分數量）。DEMO 與 LIVE 流程相同，LIVE 仍須本機啟用與持有人確認。
+- `POST /api/assistant/interpret` 的 CLOSE `action` 新增 `pct`（「減碼30%」「百分之25」「平三成」「一半」「四分之一」→ 字串百分比；只說「減碼」為 null，確認卡預設 50% 讓使用者改）。問句與過去式（「要不要平三成」「剛剛減碼了」）不產生確認卡。
+- cTrader 報價子程式在父程式（後端）結束時自行退出（stdin 收到 EOF 或 stdout 寫入失敗），避免強制關閉後端後殘留舊連線、與新連線搶同一帳戶造成報價中斷。
+
+2026-11-13 到價自動減碼（取代同日「券商端分批掛單」構想）：
+- DEMO 實測：綁 positionId 的反向 LIMIT／STOP 被 cTrader 記為開倉單（intent OPEN）。`close-draft` 的 `order_type` 只接受 `MARKET`（可帶 `volume_pct` 減碼）；`LIMIT`／`STOP` 或帶 `limit_price`／`stop_price` 一律 422，worker 也拒絕（`BOUND_PENDING_CLOSE_UNSUPPORTED`），DEMO 與 LIVE 相同。
+- 新端點（DEMO 前綴 `/api/broker`，LIVE 前綴 `/api/live`，只限本機）：`POST {p}/positions/{id}/leg-draft` `{kind:'TP'|'SL',trigger_price,volume_pct?}` → 30 秒草稿（`lot`、`pct`、`explanation`）；`POST {p}/legs/drafts/{draft_id}/confirm` `{revision,idempotency_key}` → 條件 `status:'ACTIVE'`（同 key 重送回同一筆）；`POST {p}/legs/drafts/{draft_id}/cancel`；`GET {p}/legs` → `{environment,items}`（本帳戶，進行中在前，最多 40 筆）；`POST {p}/legs/{leg_id}/cancel`（只限 ACTIVE，純本機、不送券商）。
+- 條件狀態：ACTIVE（等待到價）→ SENT／DONE／FAILED，或 CANCELLED、VOIDED（部位連續兩次讀取不存在或方向改變）、UNKNOWN（送出中斷，勿重送）。觸發：多單看賣出價、空單看買進價；TP 到價或更好、SL 到價或更差；只用 CONNECTED、CURRENT 且 5 秒內報價。觸發時以 `trigger_close` 建立並確認市價減碼（同既有檢查與防重送 journal），每個條件只送一次；未送出（如報價變動過大）則保持 ACTIVE 並 5 秒後重試。
+- 同一部位所有進行中條件合計不得超過持有手數；手動減碼後剩餘若不夠執行既有條件會被擋，整筆平倉不受限（條件隨後作廢）。
+- 對話 `interpret` 的 PROTECT `action` 新增 `partial`／`pct`（「空單停利3850平一半」），前端以到價自動減碼確認卡處理；只說價格不說比例時仍是整筆停損停利。

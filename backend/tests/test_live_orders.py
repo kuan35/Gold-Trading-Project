@@ -55,10 +55,12 @@ def test_live_order_requires_stop_and_no_send_before_human_confirm(tmp_path):
     assert len(orders.stream.calls) == 1
 
 
-def test_live_does_not_accept_limit_close_or_changed_account(tmp_path):
+def test_live_refuses_position_tied_limit_close_and_changed_account(tmp_path):
     orders = service(tmp_path)
-    with pytest.raises(DomainError, match='限價平倉'):
-        orders.create_close(orders.stream.snapshot(), '1', order_type='LIMIT', limit_price='2510')
+    orders.stream.value['account']['positions'] = [dict(id='7', side='SELL', volume_units='20', entry='2500.00')]
+    with pytest.raises(DomainError, match='到價自動減碼'):
+        orders.create_close(orders.stream.snapshot(), '7', order_type='LIMIT', limit_price='2400.00', volume_pct='50')
+    orders.stream.value['account']['positions'] = []
     reviewed = create(orders)
     orders.stream.value['account']['account_key'] = 'different'
     with pytest.raises(DomainError):
@@ -73,3 +75,13 @@ def test_live_fails_closed_if_margin_or_limits_disappear_at_confirmation(tmp_pat
     with pytest.raises(DomainError, match='保證金'):
         orders.confirm(reviewed['id'], 1, 'human-confirm')
     assert orders.stream.calls == []
+
+
+def test_live_partial_close_uses_the_same_reviewed_flow(tmp_path):
+    orders = service(tmp_path)
+    orders.stream.value['account']['positions'] = [dict(id='7', side='SELL', volume_units='20', entry='2500.00')]
+    draft = orders.create_close(orders.stream.snapshot(), '7', volume_pct='25')
+    assert draft['environment'] == 'live' and draft['lot'] == '0.05' and draft['remaining_lot'] == '0.15'
+    assert orders.stream.calls == []
+    orders.confirm(draft['id'], draft['revision'], 'owner-confirm')
+    assert orders.stream.calls[0]['volume_cents'] == 500 and orders.stream.calls[0]['position_volume_cents'] == 2000

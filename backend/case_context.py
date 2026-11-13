@@ -135,7 +135,7 @@ def build_case_context(retrieval,query=None,*,snapshot_id=None):
         result['performance']=performance
         result['facts'].append(aggregate_fact(performance))
     fact('history.status','歷史案例判定：{{history_status_state}}。{{history_reason_state}}；操作方向{{history_side_state}}，通過{{history_count}}群。',
-        dict(history_status_state=label,history_reason_state=reason,history_side_state=result['side'] if result['side'] in ('BUY','SELL') else '未指定',history_count=str(result['counts']['passed']) if result['counts']['passed'] is not None else '資料不足'))
+        dict(history_status_state=label,history_reason_state=reason,history_side_state={'BUY':'做多','SELL':'做空'}.get(result['side'],'未指定'),history_count=str(result['counts']['passed']) if result['counts']['passed'] is not None else '資料不足'))
     thresholds=comparison.get('thresholds') or {}
     if tick.get('enabled'):
         fact('history.tick_volume','已納入tick報價活躍度條件：目前量比{{tick_query_ratio}}，差距最多{{tick_limit}}倍。{{tick_basis_state}}',

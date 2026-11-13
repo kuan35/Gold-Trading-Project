@@ -9,8 +9,8 @@ def test_demo_management_routes_review_only_and_reject_remote(monkeypatch,tmp_pa
  from backend.tests.test_broker_close import service
  s=service(tmp_path);monkeypatch.setattr(app,'broker_orders',s);monkeypatch.setattr(app,'demo_market_stream',s.stream)
  local=N(client=N(host='127.0.0.1'),url=N(hostname='127.0.0.1'),headers={})
- draft=app.broker_demo_close_draft(local,'123',app.BrokerCloseInput(order_type='LIMIT',limit_price='2505.00'))
- assert draft['intent']=='CLOSE' and draft['status']=='REVIEW' and not s.stream.calls
+ draft=app.broker_demo_close_draft(local,'123',app.BrokerCloseInput(volume_pct='50'))
+ assert draft['intent']=='CLOSE' and draft['status']=='REVIEW' and draft['partial'] and not s.stream.calls
  s.stream.value['account']['positions'][0].update(sl='2480.00',tp='2520.00')
  draft=app.broker_protection_draft(local,'123',app.ProtectionInput(sl='2490.00'))
  assert draft['tp']=='2520.00' and not s.stream.calls

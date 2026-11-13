@@ -27,7 +27,10 @@ For broker changes, keep DEMO and LIVE processes, drafts, journals, trade plans,
 reminders, risk sizing and account keys separate. LIVE defaults to read-only; local YES plus positive loss/lot caps
 enable manually confirmed orders with a required stop. Revalidate account,
 version, quote and risk at confirmation; preserve idempotency and durable UNKNOWN
-protection. LIVE limit close stays disabled. Read docs/PEPPERSTONE_LIVE.md for
+protection. Since 2026-11-13 (owner decision) DEMO and LIVE share %-based market 減碼
+and 到價自動減碼: a user-confirmed local condition (price, share) that the backend fires
+once as the native market close on a fresh quote. Broker-held position-tied LIMIT/STOP
+closes stay disabled: cTrader recorded them as opening orders. Read docs/PEPPERSTONE_LIVE.md for
 LIVE work. Only the account owner confirms actual orders; setup/tests use mocks.
 Chat may turn close/cancel/protection/order requests into confirmation cards for
 DEMO and LIVE; the user's click runs the existing confirm path, never the model.

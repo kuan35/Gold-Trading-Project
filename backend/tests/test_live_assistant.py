@@ -63,6 +63,45 @@ def test_plan_keeps_risk_budget_constraints_and_direction_specific_protection():
     assert next(f for f in facts if f['id']=='advice.protection')['values']['advice_protection_side_state']=='做空'
 
 
+def test_lot_size_is_judged_even_without_a_budget_and_only_ever_shrinks():
+    def budget(**draft):
+        facts=live.trade_advice_facts(dict(action='WAIT',headline='等待',reason='原因',draft=draft))
+        fact=next(f for f in facts if f['id']=='advice.budget')
+        return fact,live.render_sections([dict(title='風險',text=fact['text'],fact_ids=['advice.budget'])],facts)[0]['text']
+    fact,text=budget(stop_loss_usd='218.40',equity_pct='2.1884',budget_usd=None,
+                     reference_pct='1',reference_budget_usd='99.80',reference_lot='0.09')
+    assert text.startswith('手數偏大（停損占淨值超過') and '約99.80美元' in text and '手數約0.09手' in text
+    assert '依可承擔風險反算手數' in text and '無法判定' not in text
+    draft=next(f for f in live.trade_advice_facts(dict(action='WAIT',headline='等',reason='因',
+        draft=dict(stop_loss_usd='218.40',equity_pct='2.1884'))) if f['id']=='advice.draft')
+    assert draft['values']['advice_equity_pct']=='2.19' and '打到停損約虧' in draft['text']
+    _,small=budget(stop_loss_usd='50',equity_pct='0.5',budget_usd=None)
+    assert '1%參考內' in small and '手數約' not in small          # never suggests a larger lot
+    _,within=budget(stop_loss_usd='50',equity_pct='0.5',budget_usd='80')
+    assert within.startswith('手數在你設定的單筆上限內') and '反算手數' not in within
+    _,over=budget(stop_loss_usd='120',equity_pct='1.2',budget_usd='80',suggested_lot='0.13')
+    assert over.startswith('手數超出你設定的單筆上限') and '不要把停損放遠' in over
+    _,blind=budget(stop_loss_usd='120',equity_pct=None,budget_usd=None)
+    assert '淨值也暫時讀不到' in blind and '依可承擔風險反算手數' in blind
+    _,tiny=budget(stop_loss_usd='218.40',equity_pct='2.1884',budget_usd=None,reference_pct='1',reference_budget_usd='3.00',reference_lot=None)
+    assert '連最小手數' in tiny
+
+
+def test_waiting_advice_carries_the_confirmation_price():
+    facts=live.trade_advice_facts(dict(action='WAIT',headline='等待',reason='原因',
+        trigger=dict(side='SELL',price='3904.03',relation='BELOW')))
+    fact=next(f for f in facts if f['id']=='advice.trigger')
+    text=live.render_sections([dict(title='等什麼',text='建議等{{advice_trigger_state}}再進。',fact_ids=['advice.trigger'])],facts)[0]['text']
+    assert text=='建議等五分K收盤跌破3904.03再進。' and fact['values']['advice_trigger_price']=='3904.03'
+    assert live.render_sections([dict(title='t',text=fact['text'],fact_ids=['advice.trigger'])],facts)[0]['text'].startswith('做空的確認條件是五分K收盤跌破3904.03')
+    assert not any(f['id']=='advice.trigger' for f in live.trade_advice_facts(dict(action='WAIT',headline='等',reason='因')))
+
+
+def test_draft_review_prompt_asks_for_plain_answers_not_boilerplate():
+    for phrase in ('advice_budget_state','不要寫「未提供風險預算，無法判定」','不要寫「若超出預算就……」','advice.trigger','「觀察方向」'):
+        assert phrase in live.DRAFT_REVIEW_INSTRUCTION
+
+
 def test_trade_plan_writer_gets_brief_market_meaning_without_a_sample_count_veto(monkeypatch):
     context=live.build_live_context(snapshot(),now=NOW)
     context['trade_advice']=dict(action='WAIT',headline='建議先等待',reason_code='INSUFFICIENT_PAIRS',

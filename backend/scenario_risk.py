@@ -51,13 +51,13 @@ def draft_risk(snapshot,draft,*,market_ready=True):
         if stop is not None and (stop-entry)*sign>=0:raise ValueError('停損須在擬進場價不利方向')
         if target is not None and (target-entry)*sign<=0:raise ValueError('停利須在擬進場價有利方向')
         contract=D(lot_cents)/100;units=lot*contract
-        return dict(base,status='AVAILABLE',reason='本筆新增委託的名目USD試算。',lot=text(lot),entry_price=text(entry),
+        return dict(base,status='AVAILABLE',reason='本筆新增委託的美元試算。',lot=text(lot),entry_price=text(entry),
             contract_units_per_lot=text(contract),quantity_oz=text(units),
             stop_price=text(stop) if stop is not None else None,target_price=text(target) if target is not None else None,
             stop_loss_usd=usd(abs(entry-stop)*units) if stop is not None else None,
             reward_risk=text(abs(target-entry)/abs(stop-entry)) if stop is not None and target is not None else None,
             assumption='假設指定限價已成交後的情境，不判定是否能成交。' if kind=='LIMIT' else
-                '假設價格先觸及你寫的進場價再成交（突破／跌破進場），不判定是否能成交。' if kind=='STOP' else '以同快照擬進場價計算，不是實際成交價。')
+                '假設價格先觸及你寫的進場價再成交（突破／跌破進場），不判定是否能成交。' if kind=='STOP' else '以同一快照的報價當進場價試算，不是實際成交價。')
     except (InvalidOperation,ValueError,TypeError,KeyError,ArithmeticError) as exc:
         return dict(base,status='INVALID',reason=str(exc) if isinstance(exc,ValueError) else '草稿數值無效，請核對欄位。')
 

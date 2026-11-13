@@ -107,16 +107,25 @@ def test_real_money_wording_asks_to_switch_environment_instead_of_patching():
 
 # 2026-11-12: chat may propose account actions; the user's click confirms.
 @pytest.mark.parametrize('message,action', [
-    ('幫我平倉', dict(kind='CLOSE', side=None, price=None, all=False, partial=False)),
-    ('平倉空單', dict(kind='CLOSE', side='SELL', price=None, all=False, partial=False)),
-    ('把多單出場', dict(kind='CLOSE', side='BUY', price=None, all=False, partial=False)),
-    ('全部平倉', dict(kind='CLOSE', side=None, price=None, all=True, partial=False)),
-    ('空單平一半', dict(kind='CLOSE', side='SELL', price=None, all=False, partial=True)),
+    ('幫我平倉', dict(kind='CLOSE', side=None, price=None, all=False, partial=False, pct=None)),
+    ('平倉空單', dict(kind='CLOSE', side='SELL', price=None, all=False, partial=False, pct=None)),
+    ('把多單出場', dict(kind='CLOSE', side='BUY', price=None, all=False, partial=False, pct=None)),
+    ('全部平倉', dict(kind='CLOSE', side=None, price=None, all=True, partial=False, pct=None)),
+    ('空單平一半', dict(kind='CLOSE', side='SELL', price=None, all=False, partial=True, pct='50')),
+    ('空單減碼30%', dict(kind='CLOSE', side='SELL', price=None, all=False, partial=True, pct='30')),
+    ('多單平三成', dict(kind='CLOSE', side='BUY', price=None, all=False, partial=True, pct='30')),
+    ('減碼百分之25', dict(kind='CLOSE', side=None, price=None, all=False, partial=True, pct='25')),
+    ('空單減碼四分之一', dict(kind='CLOSE', side='SELL', price=None, all=False, partial=True, pct='25')),
+    ('減碼', dict(kind='CLOSE', side=None, price=None, all=False, partial=True, pct=None)),
+    ('空單平倉 100%', dict(kind='CLOSE', side='SELL', price=None, all=False, partial=False, pct='100')),
     ('幫我撤單', dict(kind='CANCEL', side=None, price=None, all=False, partial=False)),
     ('取消券商委託', dict(kind='CANCEL', side=None, price=None, all=False, partial=False)),
     ('撤掉3890的掛單', dict(kind='CANCEL', side=None, price='3890', all=False, partial=False)),
-    ('把空單停損移到3940', dict(kind='PROTECT', side='SELL', price=None, all=False, partial=False, sl='3940')),
-    ('多單停利改成3990，停損3900', dict(kind='PROTECT', side='BUY', price=None, all=False, partial=False, sl='3900', tp='3990')),
+    ('把空單停損移到3940', dict(kind='PROTECT', side='SELL', price=None, all=False, partial=False, pct=None, sl='3940')),
+    ('多單停利改成3990，停損3900', dict(kind='PROTECT', side='BUY', price=None, all=False, partial=False, pct=None, sl='3900', tp='3990')),
+    ('空單停利3850平一半', dict(kind='PROTECT', side='SELL', price=None, all=False, partial=True, pct='50', tp='3850')),
+    ('多單停損3900平30%', dict(kind='PROTECT', side='BUY', price=None, all=False, partial=True, pct='30', sl='3900')),
+    ('空單停利3850先平三成', dict(kind='PROTECT', side='SELL', price=None, all=False, partial=True, pct='30', tp='3850')),
 ])
 def test_account_actions_become_a_card_request_without_a_ticket_patch(message, action):
     result = interpret_message(message, draft=BUY_DRAFT)
@@ -125,7 +134,7 @@ def test_account_actions_become_a_card_request_without_a_ticket_patch(message, a
     assert result['action'] == action
 
 
-@pytest.mark.parametrize('message', ['空單要不要平倉', '要不要先出場？', '如何平倉？', '撤單會怎樣'])
+@pytest.mark.parametrize('message', ['空單要不要平倉', '要不要先出場？', '如何平倉？', '撤單會怎樣', '空單要不要平三成', '我剛剛減碼了30%'])
 def test_questions_about_closing_are_discussion_not_actions(message):
     result = interpret_message(message, draft=BUY_DRAFT)
     assert result['intent'] == 'DISCUSS'

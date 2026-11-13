@@ -17,6 +17,10 @@ SIGNALS = {
 }
 SIDE_LABEL = {'BUY': '做多', 'SELL': '做空'}
 ERRORS = (ArithmeticError, KeyError, TypeError, ValueError)
+# reference_*: a sizing at a common 1%-of-equity cap, offered only when the
+# trader set no budget of their own and the draft risks more than that.
+DRAFT_RISK_FIELDS = ('stop_loss_usd', 'equity_pct', 'budget_usd', 'suggested_lot',
+                     'reference_pct', 'reference_budget_usd', 'reference_lot')
 
 
 def signal_for_query(query):
@@ -121,6 +125,18 @@ def _simulation(pairs, side):
                 better=sum(pair[side]['baseline_pct'] > pair[other]['baseline_pct'] for pair in pairs))
 
 
+def entry_trigger(signal, side):
+    """The closing price that would confirm `side` while the market is still in its range."""
+    high, low, buffer = (signal.get(k) for k in ('high', 'low', 'buffer'))
+    if side not in SIDES or signal.get('side') == side or any(v is None for v in (high, low, buffer)):
+        return None
+    try:
+        price = Decimal(high) + Decimal(buffer) if side == 'BUY' else Decimal(low) - Decimal(buffer)
+    except ERRORS:
+        return None
+    return dict(side=side, price=f'{price:.2f}', relation='ABOVE' if side == 'BUY' else 'BELOW')
+
+
 def _wait_condition(signal, side):
     if signal.get('side') and signal['side'] == side:
         return f'已出現{signal["label"]}，等下一根五分 K 收盤後重新比對。'
@@ -167,11 +183,10 @@ def trade_advice(index, query, forward_store, costs, *, side=None, draft=None, r
             scenario = dict.fromkeys(('stop', 'target', 'ambiguous', 'expired', 'unknown'), 0)
             for row in unique:
                 scenario[scenario_result(row['bars'], draft)] += 1
-        draft_result = dict(**{k: risk.get(k) for k in ('stop_loss_usd', 'equity_pct', 'budget_usd', 'suggested_lot')},
-                            scenario=scenario)
+        draft_result = dict(**{k: risk.get(k) for k in DRAFT_RISK_FIELDS}, scenario=scenario)
     result = dict(action='WAIT', side=side or signal['side'], signal=signal['label'],
                   signal_code=signal['kind'], as_of=as_of, original=original, simulations=simulations,
-                  costs=normalized, draft=draft_result)
+                  costs=normalized, draft=draft_result, trigger=entry_trigger(signal, side or signal['side']))
 
     def wait(code, reason):
         return dict(result, headline='建議先等待', reason_code=code, reason=reason)
@@ -193,6 +208,7 @@ def trade_advice(index, query, forward_store, costs, *, side=None, draft=None, r
     if Decimal(simulations[supported]['stress_median_pct']) <= 0:
         return wait('STRESS_COST', f'基準成本下偏向{SIDE_LABEL[supported]}，較高成本下中位數已降至零或負值。')
     if signal['side'] != supported:
+        result['trigger'] = entry_trigger(signal, supported)
         return wait('SIGNAL_NOT_CONFIRMED', f'歷史試算偏向{SIDE_LABEL[supported]}，' + _wait_condition(signal, supported))
     observed = original[supported]
     if (observed['count'] >= MIN_SAMPLES and Decimal(observed['median_pct']) < 0

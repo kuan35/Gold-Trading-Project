@@ -66,18 +66,18 @@ def build_scenarios(snapshot,context,query,side,*,draft=None,input_revision=None
             phrase='案例甲後續{{future_minutes}}分鐘：依操作方向調整後期末變動{{future_change}}%，途中最大逆向{{future_mae}}%、最大順向{{future_mfe}}%。這是固定期間的歷史走法，不是目前預測。'
             if s['status']=='AVAILABLE':
                 values.update(future_loss=s['mae_loss_usd'],future_end=s['end_pnl_usd'],future_touch_state=s['touch_label'])
-                phrase+='套入本筆草稿，未套退出的最大逆向情境損失{{future_loss}} USD、期末名目損益{{future_end}} USD；{{future_touch_state}}。觸價不等於成交，不含成本。'
+                phrase+='套入本筆草稿，未套退出的最大逆向情境損失{{future_loss}}美元、期末損益{{future_end}}美元；{{future_touch_state}}。觸價不等於成交，不含成本。'
             facts.append(dict(id='history.outcome',text=phrase,values=values))
         else:facts.append(dict(id='history.outcome',text='案例甲的固定後續觀察資料未能使用：{{future_unavailable_state}}。沒有補零或改挑其他結果。',values=dict(future_unavailable_state=h.get('reason') or '資料不足')))
     if risk['status']=='AVAILABLE':
-        phrase=('依你這句話的計畫試算：方向{{draft_side_state}}' if draft.get('plan_source')=='MESSAGE' else '這筆新增草稿方向{{draft_side_state}}')+'、單型{{draft_order_type_state}}，擬進場價{{draft_entry}}、手數{{draft_lot}}，合約單位{{draft_units}}盎司。草稿已填停損{{draft_stop}}、停利{{draft_target}}。'
+        phrase=('依你這句話的計畫試算：方向{{draft_side_state}}' if draft.get('plan_source')=='MESSAGE' else '這筆新增草稿方向{{draft_side_state}}')+'、單型{{draft_order_type_state}}，試算進場價{{draft_entry}}、手數{{draft_lot}}，合約單位{{draft_units}}盎司。草稿已填停損{{draft_stop}}、停利{{draft_target}}。'
         values=dict(draft_entry=risk['entry_price'],draft_lot=risk['lot'],draft_units=risk['quantity_oz'],
             draft_side_state='做多' if risk['side']=='BUY' else '做空',
             draft_order_type_state=ORDER_TYPES[risk['order_type']] if risk['order_type']!='MARKET' else '市價單（尚未確認送出）',
             draft_stop=risk['stop_price'] if risk['stop_price'] is not None else '未設定',
             draft_target=risk['target_price'] if risk['target_price'] is not None else '未設定')
         if risk['stop_loss_usd'] is not None:
-            phrase+='停損距離對應的本筆名目損失{{draft_stop_loss}} USD。'
+            phrase+='打到停損約虧{{draft_stop_loss}}美元。'
             values['draft_stop_loss']=risk['stop_loss_usd']
         else:phrase+='未設定停損，沒有已定義的停損損失上限。'
         phrase+='{{draft_assumption_state}}只算新增本筆，不含既有持倉、佣金、滑價或槓桿佔用資金。'

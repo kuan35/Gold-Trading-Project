@@ -4,16 +4,13 @@ from backend.engine import DomainError
 from backend.tests.test_broker_close import service
 
 
-@pytest.mark.parametrize(('side','limit','opposite'),[('BUY','2505.00','SELL'),('SELL','2495.00','BUY')])
-def test_limit_close_is_bound_to_original_position_and_idempotent(tmp_path,side,limit,opposite):
+@pytest.mark.parametrize(('side','limit'),[('BUY','2505.00'),('SELL','2495.00')])
+def test_limit_close_is_refused_because_the_broker_opens_instead(tmp_path,side,limit):
+    # 2026-11-13 DEMO test: a position-tied LIMIT was recorded as an opening order.
     s=service(tmp_path,side)
-    d=s.create_close(s.stream.snapshot(),'123',order_type='LIMIT',limit_price=limit)
-    assert d['order_type']=='LIMIT' and d['limit_price']==limit and not s.stream.calls
-    r=s.confirm(d['id'],1,'key');again=s.confirm(d['id'],1,'key')
-    assert len(s.stream.calls)==1 and again['client_order_id']==r['client_order_id']
-    cmd=s.stream.calls[0]
-    assert cmd['intent']=='CLOSE' and cmd['position_id']=='123' and cmd['side']==opposite
-    assert cmd['order_type']=='LIMIT' and cmd['volume_cents']==1025
+    with pytest.raises(DomainError,match='到價自動減碼'):
+        s.create_close(s.stream.snapshot(),'123',order_type='LIMIT',limit_price=limit)
+    assert not s.stream.calls
 
 
 def test_protection_preserves_untouched_tp_and_rejects_a_stale_protection_change(tmp_path):
@@ -122,7 +119,9 @@ def test_applied_protection_waits_for_new_account_snapshot_before_another_mutati
 
 def test_history_reconciliation_after_restart_must_verify_reviewed_close_binding(tmp_path):
     from backend.broker_orders import BrokerOrders
-    s=service(tmp_path);d=s.create_close(s.stream.snapshot(),'123',order_type='LIMIT',limit_price='2505.00')
+    # A limit close journaled before 2026-11-13 must still be verified on reconciliation.
+    s=service(tmp_path);d=s.create_close(s.stream.snapshot(),'123')
+    s.drafts[d['id']].update(order_type='LIMIT',limit_price='2505.00')
     s.confirm(d['id'],1,'once')
     restarted=BrokerOrders(s.stream,s.journal)
     bad=dict(status='FILLED',order_id='456',position_id='999',intent='OPEN',side='SELL',order_type='LIMIT',volume_units='10.25',history_reconciled=True)

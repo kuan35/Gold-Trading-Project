@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation, ROUND_HALF_DOWN
 from pathlib import Path
 from contextlib import contextmanager
 import json
@@ -92,6 +92,34 @@ def _close_position(account: dict, position_id: str) -> tuple[dict, int]:
     return position, int(volume)
 
 
+def _partial_volume(position_volume: int, volume_pct, symbol: dict) -> int:
+    """Closing volume for 減碼 by percentage, snapped to the broker's lot lattice.
+
+    The nearest step is used (ties keep more of the position). The closed part
+    and any remainder must each respect the broker's minimum lot.
+    """
+    try:
+        pct = D(str(volume_pct))
+    except (InvalidOperation, ValueError) as exc:
+        raise DomainError('減碼比例須為 1 到 100 的數字') from exc
+    if not pct.is_finite() or not 0 < pct <= 100:
+        raise DomainError('減碼比例須為 1 到 100 的數字')
+    if pct == 100:
+        return position_volume
+    minimum = _positive_int(symbol.get('min_volume_cents'), '最小手數')
+    step = _positive_int(symbol.get('step_volume_cents'), '手數級距')
+    lot_cents = _positive_int(symbol.get('lot_size_cents'), '合約大小')
+    raw = D(position_volume) * pct / 100
+    if raw < minimum:
+        raise DomainError(f'這個比例低於券商最小手數 {D(minimum) / lot_cents} 手，請提高比例或改整筆平倉')
+    volume = minimum + int(((raw - minimum) / step).to_integral_value(rounding=ROUND_HALF_DOWN)) * step
+    if volume >= position_volume:
+        return position_volume
+    if position_volume - volume < minimum:
+        raise DomainError(f'減碼後剩餘低於券商最小手數 {D(minimum) / lot_cents} 手，請改整筆平倉或降低比例')
+    return volume
+
+
 class BrokerOrders(PositionManagement):
     def __init__(self, stream, journal: Path = JOURNAL, *, environment: str = 'demo') -> None:
         if environment not in ('demo', 'live'):
@@ -101,6 +129,7 @@ class BrokerOrders(PositionManagement):
         self.environment = environment
         self.lock = RLock()
         self.drafts: dict[str, dict] = {}
+        self.legs = None  # CloseLegs for 到價自動減碼; counted in the 減碼 cap when set
 
     def _check_snapshot(self, snapshot):
         return _checked_snapshot(snapshot, self.environment)
@@ -283,31 +312,54 @@ class BrokerOrders(PositionManagement):
             self.drafts[draft['id']] = draft
         return self._public_draft(draft)
 
-    def create_close(self, snapshot: dict, position_id: str, *,order_type='MARKET',limit_price=None) -> dict:
+    def create_close(self, snapshot: dict, position_id: str, *,order_type='MARKET',limit_price=None,stop_price=None,
+                     volume_pct=None,volume_cents=None,_from_leg=False) -> dict:
+        """Close all or part (減碼) of one position at market.
+
+        2026-11-13 DEMO test: cTrader records a position-tied LIMIT/STOP as an
+        opening order, so price-based closes run as local conditions
+        (close_legs.py) that call this market close when the price is reached.
+        """
         quote, account, symbol = self._check_snapshot(snapshot)
-        position, volume_cents = _close_position(account, position_id)
+        position, position_volume = _close_position(account, position_id)
         lot_size_cents = _positive_int(symbol.get('lot_size_cents'), '合約大小')
+        if order_type in ('LIMIT', 'STOP') or limit_price not in (None, '') or stop_price not in (None, ''):
+            raise DomainError('cTrader 會把綁部位的限價／停損單當成新開倉單，已停用；請改用「到價自動減碼」設定價格', 422)
+        if order_type != 'MARKET':
+            raise DomainError('平倉單型無效')
+        if volume_cents is not None:
+            if type(volume_cents) is not int or not 0 < volume_cents <= position_volume:
+                raise DomainError('平倉數量無效', 409)
+        else:
+            volume_cents = position_volume if volume_pct is None else _partial_volume(position_volume, volume_pct, symbol)
+        partial = volume_cents < position_volume
         bid, ask = amount(quote['bid'], '賣出價'), amount(quote['ask'], '買進價')
         if ask < bid:
             raise DomainError('券商雙向報價無效', 503)
-        if order_type not in ('MARKET','LIMIT'):raise DomainError('平倉單型無效')
-        limit=_price(limit_price,'平倉限價',symbol['digits']) if order_type=='LIMIT' else None
-        if order_type=='LIMIT' and (limit is None or (limit<=bid if position['side']=='BUY' else limit>=ask)):
-            raise DomainError('限價平倉須設定優於目前平倉報價的目標價')
+        legs = self.legs.active_volume(account['account_key'], position_id) if getattr(self, 'legs', None) else 0
+        if partial and not _from_leg and legs + volume_cents > position_volume:
+            raise DomainError(f'這個部位已設的到價減碼合計 {D(legs) / lot_size_cents} 手，減碼 {D(volume_cents) / lot_size_cents} 手後'
+                              f'剩下的不夠它們執行；請先取消部分條件或降低比例', 409)
         now = datetime.now(timezone.utc)
         draft = dict(id=uuid4().hex, revision=1, source=f'ctrader_{self.environment}_xauusd',
                      environment=self.environment, status='REVIEW', intent='CLOSE', action='CLOSE',
                      position_id=position_id, side=position['side'],
-                     lot=str(D(volume_cents) / lot_size_cents), order_type=order_type,
+                     lot=str(D(volume_cents) / lot_size_cents), order_type='MARKET',
                      price=str(bid if position['side'] == 'BUY' else ask),
-                     limit_price=str(limit) if limit is not None else None, sl=None, tp=None,
+                     limit_price=None, stop_price=None, sl=None, tp=None,
                      created_at_utc=now.isoformat(), expires_at_utc=(now + timedelta(seconds=30)).isoformat(),
                      quote_time_utc=quote['source_time_utc'], account_signature=_account_signature(account),
                      account_key=account['account_key'], currency=account.get('currency'),
-                     volume_cents=volume_cents, lot_size_cents=lot_size_cents, symbol_rules=dict(symbol),
+                     volume_cents=volume_cents, position_volume_cents=position_volume,
+                     lot_size_cents=lot_size_cents, symbol_rules=dict(symbol),
+                     partial=partial, position_lot=str(D(position_volume) / lot_size_cents),
+                     remaining_lot=str(D(position_volume - volume_cents) / lot_size_cents),
+                     close_pct=money(D(volume_cents) * 100 / position_volume),
                      explanation=f'確認後將以市價平倉此 cTrader {self.environment.upper()} 部位的全部剩餘數量；參考報價不等於實際成交價。')
+        if partial:
+            draft['explanation'] = (f'確認後將以市價減碼此 cTrader {self.environment.upper()} 部位 {draft["lot"]} 手'
+                                    f'（約 {draft["close_pct"]}%），保留 {draft["remaining_lot"]} 手，停損停利不變；參考報價不等於實際成交價。')
         with self.lock:
-            if order_type=='LIMIT':draft['explanation']='確認後掛原部位綁定的反方向限價平倉單，等待指定價或更好價格；可於待成交區取消，實際接受與成交以券商回報為準。'
             with self._db() as db:
                 db.execute('BEGIN IMMEDIATE')
                 conflict = self._close_conflict(db, account, position_id)
@@ -316,10 +368,19 @@ class BrokerOrders(PositionManagement):
             self.drafts[draft['id']] = draft
         return self._public_draft(draft)
 
+    def trigger_close(self, snapshot: dict, position_id: str, volume_cents: int, key: str):
+        """A confirmed 到價自動減碼 condition fired: review and send the market close now.
+
+        Same checks and no-resend journal as a manual close; DomainError means
+        nothing was journaled or sent.
+        """
+        draft = self.create_close(snapshot, position_id, volume_cents=volume_cents, _from_leg=True)
+        return draft['id'], self.confirm(draft['id'], draft['revision'], key)
+
     @staticmethod
     def _public_draft(draft: dict) -> dict:
         return {key: value for key, value in draft.items() if key not in (
-            'account_signature', 'account_key', 'volume_cents', 'lot_size_cents', 'symbol_rules', 'expected_order')}
+            'account_signature', 'account_key', 'volume_cents', 'position_volume_cents', 'lot_size_cents', 'symbol_rules', 'expected_order')}
 
     def cancel(self, draft_id: str) -> dict:
         with self.lock:
@@ -354,13 +415,12 @@ class BrokerOrders(PositionManagement):
             closing = draft.get('intent') == 'CLOSE'
             if closing:
                 position, volume_cents = _close_position(account, draft['position_id'])
-                if volume_cents != draft['volume_cents'] or position['side'] != draft['side']:
+                if volume_cents != draft.get('position_volume_cents', draft['volume_cents']) or position['side'] != draft['side']:
                     raise DomainError('DEMO 部位剩餘數量或方向已變，請重建平倉草稿', 409)
             quote_side = ('bid' if draft['side'] == 'BUY' else 'ask') if closing else ('ask' if draft['side'] == 'BUY' else 'bid')
             now_price = amount(quote[quote_side], '最新報價')
-            if abs(now_price - D(draft['price'] if draft['order_type'] == 'MARKET' else
-                                 draft['limit_price'])) > D('0.50') and draft['order_type'] == 'MARKET':
-                raise DomainError('DEMO 報價變動超過 0.50 美元，請重建草稿', 409)
+            if draft['order_type'] == 'MARKET' and abs(now_price - D(draft['price'])) > D('0.50'):
+                raise DomainError(f'{self.environment.upper()} 報價變動超過 0.50 美元，請重建草稿', 409)
             if closing and draft['order_type']=='LIMIT' and (D(draft['limit_price'])<=amount(quote['bid'],'賣出價') if draft['side']=='BUY' else D(draft['limit_price'])>=amount(quote['ask'],'買進價')):
                 raise DomainError('平倉限價與最新報價關係已變，請重建草稿',409)
             if not closing and draft['order_type'] == 'LIMIT' and (
@@ -375,6 +435,9 @@ class BrokerOrders(PositionManagement):
             if closing:
                 command = {'client_order_id': ident, 'intent': 'CLOSE',
                            'position_id': draft['position_id'], 'volume_cents': draft['volume_cents']}
+                if draft.get('partial'):
+                    # The worker re-checks the whole position before closing only part of it.
+                    command['position_volume_cents'] = draft['position_volume_cents']
                 if draft['order_type']=='LIMIT':command.update(order_type='LIMIT',limit_price=draft['limit_price'],side='SELL' if draft['side']=='BUY' else 'BUY')
             elif draft['order_type'] == 'MARKET':
                 reference = D(draft['price'])

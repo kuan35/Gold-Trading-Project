@@ -112,3 +112,25 @@ def test_late_unknown_event_cannot_hide_broker_acceptance_or_fill():
     assert filled['order_id'] == '123'
     assert filled['execution_price'] == '2500.10'
     assert _advance_order(filled, {'status': 'PARTIALLY_FILLED'}) == filled
+
+
+def test_stream_child_exits_when_its_parent_pipe_is_gone():
+    # A forced backend stop skips atexit; the child must not keep a broker session.
+    import subprocess, sys
+    code = ("import sys\nfrom scripts.stream_ctrader_demo import emit\n"
+            "sys.stdout.close()\nemit('status', {'status': 'CONNECTED'})\n"
+            "sys.stderr.write('still running')\nsys.exit(3)\n")
+    done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0 and 'still running' not in done.stderr
+
+
+def test_every_stream_mode_watches_for_its_parent_closing_stdin():
+    import ast
+    from pathlib import Path
+    tree = ast.parse(Path('scripts/stream_ctrader_demo.py').read_text(encoding='utf-8'))
+    run = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'run')
+    starts = [n for n in ast.walk(run) if isinstance(n, ast.Call) and getattr(n.func, 'id', None) == 'Thread']
+    targets = [k.value.id for call in starts for k in call.keywords if k.arg == 'target']
+    assert targets == ['watch_parent']          # started unconditionally, read-only LIVE included
+    watcher = next(n for n in run.body if isinstance(n, ast.FunctionDef) and n.name == 'watch_parent')
+    assert ast.unparse(watcher.body[-1]).strip() == 'parent_gone()'

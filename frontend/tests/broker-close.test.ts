@@ -13,10 +13,10 @@ const market={source:'ctrader_demo_xauusd',environment:'demo',connection_status:
 
 test('DEMO close control identifies its source and exposes a ready full-position action',()=>{
   const html=renderToStaticMarkup(createElement(BrokerClosePanel,{market,positionId:'123'}));
-  assert.match(html,/>平倉<\/button>/);
+  assert.match(html,/>平倉／減碼<\/button>/);
   assert.match(html,/cTrader DEMO/);
-  assert.match(html,/全部剩餘/);
-  assert.doesNotMatch(html,/<button[^>]*disabled[^>]*>平倉<\/button>/);
+  assert.match(html,/平倉全部或依比例減碼/);
+  assert.doesNotMatch(html,/<button[^>]*disabled[^>]*>平倉／減碼<\/button>/);
   assert.equal(brokerCloseReady(market,'123'),true);
 });
 

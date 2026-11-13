@@ -35,7 +35,7 @@ export default function TicketRiskPanel({value,onPatch,preview,disabled=false,id
  return <div className="ticket-risk-panel">{preview.data?.risk&&<RiskNumbers risk={preview.data.risk}/>}<details>
   <summary>依可承擔風險反算手數</summary>
   <label htmlFor={id+'-risk-mode'}>預算方式<select id={id+'-risk-mode'} disabled={disabled||busy} value={budget.mode} onChange={e=>setBudget({mode:e.target.value as RiskBudget['mode'],value:''})}><option value="usd">風險金額 USD</option><option value="pct">帳戶淨值比例 %</option></select></label>
-  <label htmlFor={id+'-risk-budget'}>{budget.mode==='usd'?'最多承擔的名目損失 USD':'最多承擔的淨值比例 %'}
+  <label htmlFor={id+'-risk-budget'}>{budget.mode==='usd'?'單筆最多可虧 USD':'單筆最多可虧淨值 %'}
    <input id={id+'-risk-budget'} type="number" min="0" max={budget.mode==='pct'?100:undefined} step="any" value={budget.value} disabled={disabled||busy} aria-invalid={Boolean(budget.value&&!hasBudget)} aria-describedby={budget.value&&!hasBudget?id+'-risk-invalid':undefined} placeholder="自行設定風險預算" onChange={e=>setBudget({...budget,value:e.target.value})}/>
   </label>
   {budget.value&&!hasBudget&&<small id={id+'-risk-invalid'}>{budget.mode==='pct'?'請輸入大於 0 且不超過 100 的百分比。':'請輸入大於 0 的金額。'}</small>}

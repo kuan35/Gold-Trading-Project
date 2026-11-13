@@ -76,3 +76,50 @@ def test_adjust_preserves_direction(monkeypatch):
 def test_draft_bar_with_both_levels_stays_ambiguous():
     rows = outcome(low='96', high='104')['horizons']['30']['bars']
     assert advice.scenario_result(rows, {'side': 'BUY', 'entry': '100', 'sl': '97', 'tp': '103'}) == 'ambiguous'
+
+
+def test_in_range_wait_names_the_closing_price_that_would_confirm_the_side(monkeypatch):
+    monkeypatch.setattr(advice, 'market_features', lambda _: {
+        'event': 'IN_RANGE', 'reference_high': '3910.00', 'reference_low': '3905.00', 'reference_buffer': '0.97'})
+    index = SimpleNamespace(rank_for_advice=lambda q, g: [], lookup={}, descriptions={})
+    sell = advice.trade_advice(index, {'as_of': 2000}, None, COSTS, side='SELL', risk={'equity_pct': '2.1884'})
+    assert sell['trigger'] == {'side': 'SELL', 'price': '3904.03', 'relation': 'BELOW'}
+    assert '3904.03' in sell['reason'] and sell['draft']['equity_pct'] == '2.1884'
+    assert advice.trade_advice(index, {'as_of': 2000}, None, COSTS, side='BUY')['trigger']['price'] == '3910.97'
+    assert advice.trade_advice(index, {'as_of': 2000}, None, COSTS)['trigger'] is None   # no side, no price
+
+
+def test_a_side_already_signalled_needs_no_trigger_price(monkeypatch):
+    monkeypatch.setattr(advice, 'market_features', lambda _: {
+        'event': 'BELOW', 'reference_high': '3910', 'reference_low': '3905', 'reference_buffer': '1'})
+    index = SimpleNamespace(rank_for_advice=lambda q, g: [], lookup={}, descriptions={})
+    assert advice.trade_advice(index, {'as_of': 2000}, None, COSTS, side='SELL')['trigger'] is None
+
+
+def test_reference_sizing_travels_with_the_draft(monkeypatch):
+    risk = dict(stop_loss_usd='218.40', equity_pct='2.1884', budget_usd=None, suggested_lot=None,
+                reference_pct='1', reference_budget_usd='99.80', reference_lot='0.09')
+    draft = advice_for(monkeypatch, count=1, side='BUY', risk=risk)['draft']
+    assert (draft['reference_lot'], draft['reference_budget_usd'], draft['reference_pct']) == ('0.09', '99.80', '1')
+
+
+def test_frozen_advice_adds_a_one_percent_reference_only_without_a_budget(monkeypatch):
+    from backend import app
+    sized = []
+    def size(snapshot, draft, *, risk_usd=None, equity_pct=None, now=None):
+        sized.append((risk_usd, equity_pct))
+        if equity_pct == '1':
+            return dict(status='AVAILABLE', lot='0.09', budget_usd='99.80')
+        return dict(status='UNAVAILABLE', lot=None, budget_usd=risk_usd and '300.00')
+    seen = {}
+    monkeypatch.setattr(app, 'ticket_preview', lambda *a, **k: dict(status='UNAVAILABLE'))
+    monkeypatch.setattr(app, 'size_for_risk', size)
+    monkeypatch.setattr(app, 'trade_advice', lambda *a, risk=None, **k: seen.update(risk=risk) or dict(side='SELL', action='WAIT'))
+    monkeypatch.setattr(app, 'protection_advice', lambda *a, **k: {})
+    draft = dict(side='SELL', order_type='MARKET', lot='0.2', sl='3920')
+    for pct, budget, expect in (('2.1884', None, '0.09'), ('0.8', None, None), ('2.1884', '300', None)):
+        monkeypatch.setattr(app, 'risk_summary', lambda *a, **k: dict(stop_loss_usd='218.40', stop_equity_pct=pct))
+        sized.clear()
+        app._frozen_trade_advice({}, {}, 'SELL', dict(draft, risk_usd=budget), 0)
+        assert seen['risk'].get('reference_lot') == expect
+        assert ((None, '1') in sized) == (expect is not None)

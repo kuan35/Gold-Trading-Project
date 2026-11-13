@@ -193,3 +193,63 @@ def test_unresolved_close_lock_is_scoped_to_account_and_position(tmp_path):
     orders.stream.value['account']['account_key'] = 'demo-A'
     orders.stream.value['account']['positions'][0]['id'] = '124'
     assert orders.create_close(orders.stream.snapshot(), '124')['status'] == 'REVIEW'
+
+
+def test_partial_close_by_percentage_snaps_to_the_lot_lattice_and_keeps_the_rest(tmp_path):
+    orders = service(tmp_path)
+    draft = orders.create_close(orders.stream.snapshot(), '123', volume_pct='50')
+    assert (draft['lot'], draft['remaining_lot'], draft['position_lot']) == ('0.05', '0.0525', '0.1025')
+    assert draft['partial'] is True and draft['close_pct'] == '48.78'
+    assert '保留 0.0525 手' in draft['explanation'] and 'position_volume_cents' not in draft
+    result = orders.confirm(draft['id'], draft['revision'], 'reduce-key')
+    assert result['status'] == 'ACCEPTED'
+    assert orders.stream.calls == [{'client_order_id': result['client_order_id'], 'intent': 'CLOSE',
+                                   'position_id': '123', 'volume_cents': 500, 'position_volume_cents': 1025}]
+    assert orders.activity(orders.stream.snapshot())['submissions']['items'][0]['lot'] == '0.05'
+
+
+def test_hundred_percent_is_an_ordinary_full_close(tmp_path):
+    orders = service(tmp_path)
+    draft = orders.create_close(orders.stream.snapshot(), '123', volume_pct='100')
+    assert draft['partial'] is False and draft['lot'] == '0.1025' and draft['remaining_lot'] == '0'
+    orders.confirm(draft['id'], draft['revision'], 'full-key')
+    assert 'position_volume_cents' not in orders.stream.calls[0]
+
+
+@pytest.mark.parametrize(('pct', 'message'), [
+    ('5', '低於券商最小手數'), ('95', '剩餘低於券商最小手數'), ('0', '1 到 100'), ('101', '1 到 100'), ('abc', '1 到 100')])
+def test_partial_close_refuses_amounts_the_broker_cannot_take(tmp_path, pct, message):
+    orders = service(tmp_path)
+    with pytest.raises(DomainError, match=message):
+        orders.create_close(orders.stream.snapshot(), '123', volume_pct=pct)
+
+
+def test_partial_close_is_refused_after_the_position_changes(tmp_path):
+    orders = service(tmp_path)
+    draft = orders.create_close(orders.stream.snapshot(), '123', volume_pct='50')
+    orders.stream.value['account']['positions'][0]['volume_units'] = '5.25'   # someone else closed part
+    with pytest.raises(DomainError):
+        orders.confirm(draft['id'], draft['revision'], 'stale-key')
+    assert orders.stream.calls == []
+
+
+def test_worker_partial_close_checks_the_whole_position_it_was_reviewed_against():
+    from scripts.ctrader_account_payloads import close_request_args
+    positions = [dict(id='12', volume_units='12.50')]
+    command = {'position_id': '12', 'volume_cents': 600, 'position_volume_cents': 1250}
+    assert close_request_args(command, 123, positions) == dict(ctidTraderAccountId=123, positionId=12, volume=600)
+    with pytest.raises(ValueError):
+        close_request_args(dict(command, position_volume_cents=1000), 123, positions)   # size changed
+    with pytest.raises(ValueError):
+        close_request_args(dict(command, volume_cents=1300), 123, positions)            # more than held
+
+
+def test_position_tied_limit_or_stop_closes_are_refused(tmp_path):
+    # 2026-11-13 DEMO test: cTrader recorded both as OPENING orders.
+    orders = service(tmp_path)
+    for kwargs in (dict(order_type='LIMIT', limit_price='2510.00'), dict(order_type='STOP', stop_price='2490.00'),
+                   dict(limit_price='2510.00')):
+        with pytest.raises(DomainError, match='到價自動減碼'):
+            orders.create_close(orders.stream.snapshot(), '123', **kwargs)
+    assert orders.stream.calls == []
+

@@ -10,14 +10,19 @@ def money(value,digits):
 
 
 def close_request_args(command,account_id,positions):
-    """Whitelist a full position close; never create an opposite entry."""
+    """Whitelist a full or partial (減碼) position close; never create an opposite entry.
+
+    A partial close names the whole position volume it was reviewed against, so a
+    position that changed size since review is refused rather than cut by a stale amount.
+    """
     ident=command.get('position_id')
     volume=command.get('volume_cents')
+    whole=command.get('position_volume_cents',volume)
     if not isinstance(ident,str) or not ident.isascii() or not ident.isdigit() or not 0<int(ident)<2**63:
         raise ValueError('invalid position')
-    if type(volume) is not int or not 0<volume<2**63:raise ValueError('invalid volume')
+    if type(volume) is not int or type(whole) is not int or not 0<volume<=whole<2**63:raise ValueError('invalid volume')
     row=next((p for p in positions if p['id']==ident),None)
-    if row is None or Decimal(row['volume_units'])*100!=volume:raise ValueError('position changed')
+    if row is None or Decimal(row['volume_units'])*100!=whole:raise ValueError('position changed')
     return dict(ctidTraderAccountId=account_id,positionId=int(ident),volume=volume)
 
 

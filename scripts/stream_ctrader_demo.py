@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from decimal import Decimal
 import json
+import os
 import sys
 import time
 from hashlib import sha256
@@ -26,8 +27,21 @@ from scripts.expected_margin import decode_margin
 PERIODS = {'5m': (5, 5, 7), '15m': (7, 15, 21), '1h': (9, 60, 60)}
 
 
+def parent_gone() -> None:
+    """The backend that started this child has ended: drop the broker session.
+
+    A forced stop of the backend skips its atexit cleanup. Without this the
+    child keeps a cTrader session open, and later backends' children fight it
+    for the same account until quotes stall (seen 2026-11-13).
+    """
+    os._exit(0)
+
+
 def emit(kind: str, data: dict) -> None:
-    print(json.dumps({'kind': kind, 'data': data}, separators=(',', ':')), flush=True)
+    try:
+        print(json.dumps({'kind': kind, 'data': data}, separators=(',', ':')), flush=True)
+    except (OSError, ValueError):
+        parent_gone()
 
 
 def price(value: int, digits: int) -> str:
@@ -443,8 +457,12 @@ def run(config: dict[str, str], *, readonly_live: bool=False, trade_live: bool=F
             closing=command.get('intent')=='CLOSE'
             protection=command.get('intent')=='PROTECT';cancelling=command.get('intent')=='CANCEL'
             limit_close=closing and command.get('order_type')=='LIMIT'
-            if trade_live and limit_close:
-                raise ValueError('LIVE_LIMIT_CLOSE_DISABLED')
+            # 2026-11-13 DEMO test: cTrader records a position-tied LIMIT/STOP as an
+            # OPENING order, so a fill could open an opposite position. Refuse it in
+            # every mode; partial take-profit/stop runs as a local trigger that sends
+            # the native market close instead (backend/close_legs.py).
+            if closing and command.get('order_type') in ('LIMIT','STOP'):
+                raise ValueError('BOUND_PENDING_CLOSE_UNSUPPORTED')
             cancelled_original=None
             if protection:
                 request=ProtoOAAmendPositionSLTPReq(**protection_args(command,account_id,account['positions'],digits))
@@ -590,8 +608,17 @@ def run(config: dict[str, str], *, readonly_live: bool=False, trade_live: bool=F
     client.setConnectedCallback(connected)
     client.setMessageReceivedCallback(message_received)
     client.startService()
-    if not readonly_live:
-        Thread(target=read_commands, daemon=True, name='ctrader-demo-command-reader').start()
+    def watch_parent() -> None:
+        # Stdin reaches EOF only when the parent process is gone. Read-only LIVE
+        # discards every line: it has no command dispatcher.
+        if readonly_live:
+            for _ in sys.stdin:
+                pass
+        else:
+            read_commands()
+        parent_gone()
+
+    Thread(target=watch_parent, daemon=True, name='ctrader-parent-watch').start()
     reactor.callLater(10, heartbeat)
     reactor.run(installSignalHandlers=False)
 

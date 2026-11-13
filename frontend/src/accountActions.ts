@@ -3,8 +3,10 @@ import type {DemoMarket} from './demoMarket';
 // 2026-11-12: a chat sentence such as 「平倉空單」 becomes a card. The backend only
 // parses the words; the targets come from this account snapshot, and every
 // draft is still re-checked by the broker endpoints when the user confirms.
-export type AccountAction={kind:'CLOSE'|'CANCEL'|'PROTECT';side:'BUY'|'SELL'|null;price:string|null;all:boolean;partial:boolean;sl?:string;tp?:string};
-export type ActionTarget={key:string;kind:AccountAction['kind'];positionId?:string;orderId?:string;label:string;sl?:string;tp?:string};
+export type AccountAction={kind:'CLOSE'|'CANCEL'|'PROTECT';side:'BUY'|'SELL'|null;price:string|null;all:boolean;partial:boolean;pct?:string|null;sl?:string;tp?:string};
+// pct: 減碼 share (string percent) the card starts with; the user can change it before checking.
+// leg: a 分批停利 (TP, limit) or 分批停損 (SL, stop) closing order for part of the position.
+export type ActionTarget={key:string;kind:AccountAction['kind'];positionId?:string;orderId?:string;label:string;lot?:string|null;pct?:string;sl?:string;tp?:string;leg?:'TP'|'SL';legPrice?:string};
 type Account=NonNullable<DemoMarket['account']>;
 
 const sideLabel=(side:string)=>side==='BUY'?'多單':'空單';
@@ -28,10 +30,15 @@ export function resolveAction(action:AccountAction,account:DemoMarket['account']
    note:orders.length?(orders.length>1&&!action.all?'有多筆符合，請逐筆選擇要取消的掛單。':null):'目前沒有符合的掛單。'};
  }
  const positions=account.positions.filter(p=>!action.side||p.side===action.side);
- const targets=positions.map(p=>({key:'p'+p.id,kind:action.kind,positionId:p.id,label:positionLabel(p),
-  ...(action.kind==='PROTECT'?{sl:action.sl,tp:action.tp}:{})}));
+ const reducing=action.kind==='CLOSE'&&action.partial,legs=action.kind==='PROTECT'&&action.partial;
+ const targets:ActionTarget[]=positions.flatMap((p):ActionTarget[]=>legs?
+  ([['TP',action.tp],['SL',action.sl]] as const).filter(([,price])=>Boolean(price)).map(([leg,price])=>({key:'p'+p.id+leg,kind:action.kind,positionId:p.id,
+   label:positionLabel(p),lot:p.lot??null,leg,legPrice:price!,pct:action.pct??'50'})):
+  [{key:'p'+p.id,kind:action.kind,positionId:p.id,label:positionLabel(p),lot:p.lot??null,
+   ...(action.kind==='CLOSE'?{pct:reducing?action.pct??'50':action.pct??'100'}:{}),
+   ...(action.kind==='PROTECT'?{sl:action.sl,tp:action.tp}:{})}]);
  const notes=[!positions.length?`目前沒有${action.side?sideLabel(action.side):''}持倉。`:null,
-  action.partial&&action.kind==='CLOSE'?'目前只能整筆平倉；部分平倉請在 cTrader 操作。':null,
+  reducing&&positions.length&&!action.pct?'你沒說減多少，先帶入 50%，可在下方改。':null,
   positions.length>1&&!action.all?'有多筆符合，請逐筆選擇。':null].filter(Boolean);
  return {targets,note:notes.length?notes.join(''):null};
 }
