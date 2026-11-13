@@ -38,3 +38,22 @@ test('DEMO/LIVE switching waits only for work in flight or an unknown receipt',a
  for(const status of ['ACCEPTED','FILLED','PARTIALLY_FILLED','REJECTED','CANCELLED',undefined,null])
   assert.equal(environmentSwitchLocked(false,status),false,String(status));
 });
+
+test('the RQ3 prior view is only sent once written, with the time it was written',async()=>{
+ const {priorFields,emptyPrior}=await import('../src/Rq3Prior');
+ assert.deepEqual(priorFields(emptyPrior()),{});
+ assert.deepEqual(priorFields({side:'SELL',note:'  3893 壓力 ',set_at_utc:'2026-11-16T01:00:00.000Z'}),
+  {prior_side:'SELL',prior_note:'3893 壓力',prior_set_at_utc:'2026-11-16T01:00:00.000Z'});
+ assert.deepEqual(priorFields({side:'WAIT',note:'',set_at_utc:null}),{prior_side:'WAIT'});
+});
+
+test('the LIVE review offers mirroring to DEMO and sends the prior view with the confirmation',async()=>{
+ const {createElement}=await import('react');const {renderToStaticMarkup}=await import('react-dom/server');
+ const {default:Review}=await import('../src/ConversationOrderReview');
+ const draft={id:'d',revision:1,side:'SELL',lot:'0.01',order_type:'LIMIT',price:'3893',sl:'3898',tp:'3886',expires_at_utc:'2999-01-01T00:00:00Z',
+  risk:{before_lot:'0',after_lot:'0.01',stop_loss_usd:'5.00',scenarios:[],warnings:[],account_zero:null}} as never;
+ const html=renderToStaticMarkup(createElement(Review,{draft,checkedRevision:1,currentRevision:1,environment:'live',accountLast4:'1234',accountCurrency:'USD',onClear:()=>{},onLock:()=>{},onHistory:()=>{}}));
+ assert.match(html,/同步下到 DEMO/);
+ const demo=renderToStaticMarkup(createElement(Review,{draft,checkedRevision:1,currentRevision:1,environment:'demo',onClear:()=>{},onLock:()=>{},onHistory:()=>{}}));
+ assert.doesNotMatch(demo,/同步下到 DEMO/);
+});

@@ -30,7 +30,9 @@ version, quote and risk at confirmation; preserve idempotency and durable UNKNOW
 protection. Since 2026-11-13 (owner decision) DEMO and LIVE share %-based market 減碼
 and 到價自動減碼: a user-confirmed local condition (price, share) that the backend fires
 once as the native market close on a fresh quote. Broker-held position-tied LIMIT/STOP
-closes stay disabled: cTrader recorded them as opening orders. Read docs/PEPPERSTONE_LIVE.md for
+closes stay disabled: cTrader recorded them as opening orders. RQ3 (2026-11-13): a LIVE confirm
+may mirror the same user inputs once to DEMO after LIVE is accepted (DEMO keeps its own checks
+and journal); confirmed opening orders go to the private RQ3 log (docs/rq3_experiment_protocol_20261113.md). Read docs/PEPPERSTONE_LIVE.md for
 LIVE work. Only the account owner confirms actual orders; setup/tests use mocks.
 Chat may turn close/cancel/protection/order requests into confirmation cards for
 DEMO and LIVE; the user's click runs the existing confirm path, never the model.

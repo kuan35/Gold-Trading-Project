@@ -4,13 +4,17 @@ import {AnswerSection} from './ConversationReply';
 import {useEffect,useRef,useState} from 'react';
 import {api,key} from './api';import type {Draft} from './types';import type {MarketReply} from './LiveAssistant';import {CloseConfirmError,confirmBrokerClose} from './BrokerClosePanel';import {environmentSwitchLocked,submissionLocked} from './conversationState';
 export type CheckedOrder=Draft&{expires_at_utc:string;analysis_reply:MarketReply;analysis_snapshot_id:string;analysis_as_of_utc:string;plan_id?:string;plan_record_error?:string};
-type Result={status:string;execution_price?:string|null;order_id?:string|null;status_observed_at_utc?:string;error_code?:string|null;message?:string};
+type Result={status:string;execution_price?:string|null;order_id?:string|null;status_observed_at_utc?:string;error_code?:string|null;message?:string;
+ mirror?:{status?:string;reason?:string|null;order_id?:string|null;draft_id?:string|null}};
+const MIRROR_LABEL:Record<string,string>={ACCEPTED:'DEMO 已接受',FILLED:'DEMO 已成交',PARTIALLY_FILLED:'DEMO 部分成交',REJECTED:'DEMO 被拒絕',UNKNOWN:'DEMO 回報待核對',FAILED:'DEMO 未送出',SKIPPED:'未同步 DEMO'};
 const label=(s:string)=>({UNKNOWN:'券商回報待核對，請勿重送',ACCEPTED:'券商已接受委託，等待成交或觸價',PARTIALLY_FILLED:'部分成交，等待券商後續回報',FILLED:'券商已回報成交',REJECTED:'委託未通過或遭券商拒絕',CANCELLED:'券商已取消',EXPIRED:'委託已過期'}[s]??'券商狀態待核對，請勿重送');
-export default function ConversationOrderReview({draft,previousDraft,assessment,checkedRevision,currentRevision,accountUpdated,accountLast4,accountCurrency,externalBusy=false,onRefresh,onCancelled,onClear,onLock,onSwitchLock,onHistory,environment='demo'}:{draft:CheckedOrder;previousDraft?:CheckedOrder;assessment?:DraftAssessment;checkedRevision:number;currentRevision:number;accountUpdated?:string;accountLast4?:string|null;accountCurrency?:string|null;externalBusy?:boolean;onRefresh?:()=>Promise<void>;onCancelled?:()=>void;onClear:()=>void;onLock:(value:boolean)=>void;onSwitchLock?:(value:boolean)=>void;onHistory:()=>void;environment?:'demo'|'live'}){
+export default function ConversationOrderReview({draft,previousDraft,assessment,checkedRevision,currentRevision,accountUpdated,accountLast4,accountCurrency,externalBusy=false,onRefresh,onCancelled,onClear,onLock,onSwitchLock,onHistory,experiment={},environment='demo'}:{draft:CheckedOrder;previousDraft?:CheckedOrder;assessment?:DraftAssessment;checkedRevision:number;currentRevision:number;accountUpdated?:string;accountLast4?:string|null;accountCurrency?:string|null;externalBusy?:boolean;onRefresh?:()=>Promise<void>;onCancelled?:()=>void;onClear:()=>void;onLock:(value:boolean)=>void;onSwitchLock?:(value:boolean)=>void;onHistory:()=>void;experiment?:Record<string,string>;environment?:'demo'|'live'}){
  const brokerPath=environment==='live'?'/live':'/broker';
  const [result,setResult]=useState<Result|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[now,setNow]=useState(Date.now());
  const [needsRefresh,setNeedsRefresh]=useState(false);
  const working=useRef(false),confirmKey=useRef(key()),callback=useRef(onLock);callback.current=onLock;
+ // RQ3 同步單: after LIVE is accepted, the backend places the same order on DEMO once.
+ const [mirror,setMirror]=useState(false);
  const locked=Boolean(result&&submissionLocked(result.status,result.status_observed_at_utc,accountUpdated));
  const expired=needsRefresh||!Number.isFinite(Date.parse(draft.expires_at_utc))||now>=Date.parse(draft.expires_at_utc);
  const agentReply=matchingAssessment(draft,assessment),summary=agentReply?agentSummarySections(agentReply):[];
@@ -33,7 +37,7 @@ export default function ConversationOrderReview({draft,previousDraft,assessment,
  };
  const confirm=async()=>{if(working.current||externalBusy||result||expired||currentRevision!==checkedRevision||(environment==='live'&&(!accountLast4||accountCurrency!=='USD')))return;
   working.current=true;setBusy(true);onLock(true);setResult({status:'UNKNOWN'});setError('');
-  try{const r=await confirmBrokerClose(draft.id,draft.revision,confirmKey.current,environment);setResult({...r,status_observed_at_utc:r.status_observed_at_utc??new Date().toISOString()});}
+  try{const r=await confirmBrokerClose(draft.id,draft.revision,confirmKey.current,environment,{...experiment,...(environment==='live'&&mirror?{mirror_demo:true}:{})});setResult({...r,status_observed_at_utc:r.status_observed_at_utc??new Date().toISOString()});}
   catch(e){if(e instanceof CloseConfirmError&&e.safeRejected){
     if(/超過 30 秒|已過期|草稿已失效|報價變動|請重建草稿|帳戶或商品規格已變/.test(e.message)){setResult(null);setNeedsRefresh(true);}
     else setResult({status:'REJECTED'});
@@ -50,9 +54,12 @@ export default function ConversationOrderReview({draft,previousDraft,assessment,
   <AccountZeroEstimate value={draft.risk.account_zero}/><details><summary>價格情境與提醒</summary>{draft.risk.scenarios.map((s,i)=><p key={i}>逆向 {s.move}：{s.loss} USD</p>)}{draft.risk.warnings.map((w,i)=><p key={i}>{w}</p>)}</details>
   {previousDraft&&!result&&<section aria-label="委託更新對照"><strong>報價與風險已更新，請核對後確認送出</strong><p>已保留填寫欄位；先前助手解讀仍屬原分析快照。</p><p>參考價 {previousDraft.price} → {draft.price}</p><p>下單後總手數 {previousDraft.risk.after_lot} → {draft.risk.after_lot}</p><p>停損情境損失 {previousDraft.risk.stop_loss_usd??'未設定'} → {draft.risk.stop_loss_usd??'未設定'} USD</p></section>}
   {!result&&<p className="fine">{expired?'欄位已保留，更新最新報價與風險後即可繼續。':'確認時會再次核對最新報價與帳戶。'}</p>}
-  {result&&<p role="status"><strong>{label(result.status)}</strong>{result.execution_price&&` · 成交價 ${result.execution_price}`}</p>}{error&&<p role="alert">{error}</p>}
+  {result&&<p role="status"><strong>{label(result.status)}</strong>{result.execution_price&&` · 成交價 ${result.execution_price}`}</p>}
+  {result?.mirror&&<p role="status" className="fine">同步：{MIRROR_LABEL[result.mirror.status??'']??result.mirror.status}{result.mirror.reason?`（${result.mirror.reason}）`:''}；DEMO 這張單在 DEMO 的持倉與紀錄查看。</p>}
+  {!result&&environment==='live'&&<label className="rq3-mirror"><input type="checkbox" checked={mirror} disabled={busy||externalBusy} onChange={e=>setMirror(e.target.checked)}/>同步下到 DEMO（RQ3 對照：LIVE 被券商接受後，用相同方向、手數、價位在 DEMO 下一張；DEMO 用自己的報價與檢查）</label>}
+  {error&&<p role="alert">{error}</p>}
   {result&&locked&&<p className="fine">{['ACCEPTED','PARTIALLY_FILLED','FILLED'].includes(result.status)?'正在同步委託後的帳戶資料，同步完成即可準備下一筆。':'回報尚未確認，請先核對券商紀錄，暫不新增委託。'}</p>}
   {result&&!locked&&<p className="fine">可準備下一筆；原有持倉與掛單會保留，每筆仍須重新檢查與確認。</p>}
-  <div className="cw-actions">{!result&&(expired&&onRefresh?<button type="button" className="primary" disabled={externalBusy||busy||currentRevision!==checkedRevision} onClick={()=>void refresh()}>{externalBusy?'更新報價中…':'更新報價並繼續'}</button>:<button type="button" className="primary" disabled={externalBusy||busy||expired||currentRevision!==checkedRevision||(environment==='live'&&(!accountLast4||accountCurrency!=='USD'))} onClick={()=>void confirm()}>確認送出 {environment.toUpperCase()} 委託</button>)}<button type="button" disabled={externalBusy||busy||locked} onClick={()=>void cancel()}>{result?'準備下一筆委託':'取消草稿'}</button>{result&&<button type="button" onClick={onHistory}>查看持倉與紀錄</button>}</div>
+  <div className="cw-actions">{!result&&(expired&&onRefresh?<button type="button" className="primary" disabled={externalBusy||busy||currentRevision!==checkedRevision} onClick={()=>void refresh()}>{externalBusy?'更新報價中…':'更新報價並繼續'}</button>:<button type="button" className="primary" disabled={externalBusy||busy||expired||currentRevision!==checkedRevision||(environment==='live'&&(!accountLast4||accountCurrency!=='USD'))} onClick={()=>void confirm()}>{environment==='live'&&mirror?'確認送出 LIVE 委託＋同步 DEMO':`確認送出 ${environment.toUpperCase()} 委託`}</button>)}<button type="button" disabled={externalBusy||busy||locked} onClick={()=>void cancel()}>{result?'準備下一筆委託':'取消草稿'}</button>{result&&<button type="button" onClick={onHistory}>查看持倉與紀錄</button>}</div>
  </section>;
 }

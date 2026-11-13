@@ -19,6 +19,7 @@ from .dual_path_retrieval import profile_from_live_dual_snapshot, METHOD as DUAL
 from .context_retrieval import METHOD as CONTEXT_METHOD, unavailable as context_unavailable
 from .broker_orders import BrokerOrders
 from .close_legs import CloseLegs,LegMonitor
+from .rq3_log import Rq3Log
 from .assistant import respond, llm_enabled, explain_draft, model_configuration
 from .personal_rules import validate_rules, evaluate_rules
 from .technical import analyze as technical_analysis
@@ -72,6 +73,9 @@ live_broker_orders=LiveBrokerOrders(live_trade_stream)
 demo_close_legs=CloseLegs(broker_orders,ROOT/'private'/'broker_demo_legs.sqlite3',environment='demo')
 live_close_legs=CloseLegs(live_broker_orders,ROOT/'private'/'broker_live_legs.sqlite3',environment='live')
 broker_orders.legs,live_broker_orders.legs=demo_close_legs,live_close_legs
+# RQ3 experiment log (2026-11-13): one file per environment, written on confirm.
+demo_rq3=Rq3Log(ROOT/'private'/'rq3_demo.sqlite3',environment='demo')
+live_rq3=Rq3Log(ROOT/'private'/'rq3_live.sqlite3',environment='live')
 demo_leg_monitor=LegMonitor(demo_close_legs,lambda:demo_market_stream.snapshot())
 live_leg_monitor=LegMonitor(live_close_legs,lambda:live_trade_stream.snapshot())
 atexit.register(demo_leg_monitor.stop);atexit.register(live_leg_monitor.stop)
@@ -212,6 +216,12 @@ class AlertUpdateInput(Body):
 class BrokerConfirmInput(Body):
     revision:int
     idempotency_key:str=Field(min_length=1,max_length=128)
+    # RQ3: the trader's view written before asking the AI, kept with the decision.
+    prior_side:Literal['BUY','SELL','WAIT','UNDECIDED']|None=None
+    prior_note:str|None=Field(default=None,max_length=500)
+    prior_set_at_utc:str|None=Field(default=None,max_length=40)
+    # LIVE only: after the LIVE order is accepted, place the same order on DEMO.
+    mirror_demo:bool=False
 
 
 class LegDraftInput(Body):
@@ -936,7 +946,51 @@ def broker_live_confirm(request:Request,draft_id:str,body:BrokerConfirmInput):
     if not _local_broker_access(request):raise HTTPException(403,'LIVE委託僅供本機確認')
     result=live_broker_orders.confirm(draft_id,body.revision,body.idempotency_key)
     _live_plan_receipt(draft_id,result)
+    draft=live_broker_orders.drafts.get(draft_id) or {}
+    _rq3_record(live_rq3,draft,result,body)
+    if body.mirror_demo and draft.get('intent','OPEN')=='OPEN':
+        result=dict(result,mirror=_mirror_to_demo(draft,result,body))
     return JSONResponse(content=result,headers={'Cache-Control':'no-store'})
+
+
+def _rq3_prior(body:BrokerConfirmInput):
+    return dict(side=body.prior_side,note=body.prior_note,set_at_utc=body.prior_set_at_utc)
+
+
+def _rq3_record(log,draft,result,body,*,mirror_of=None):
+    """Experiment bookkeeping must never block or undo a broker confirmation."""
+    if not isinstance(result,dict) or result.get('status') in (None,'REJECTED'):return
+    try:
+        try:bundle=analysis_snapshots.for_draft(draft.get('id'))
+        except DomainError:bundle=None
+        log.record(draft,result,bundle=bundle,prior=_rq3_prior(body),mirror_of=mirror_of)
+    except (OSError,sqlite3.Error,ValueError,TypeError,KeyError):pass
+
+
+def _mirror_to_demo(live_draft,live_result,body):
+    """RQ3 同步單 (user decision 2026-11-13): same side/lot/type/prices on DEMO.
+
+    Only the trader's own inputs are reused. DEMO uses its own quote, account,
+    checks and journal; it is placed only after LIVE was accepted, and once per
+    LIVE draft (the log remembers the DEMO draft, so a repeated confirm returns it).
+    """
+    if live_result.get('status') not in ('ACCEPTED','PARTIALLY_FILLED','FILLED'):
+        return dict(status='SKIPPED',reason='LIVE 未被券商接受，未同步 DEMO')
+    known=(live_rq3.get(live_draft['id']) or {})
+    if known.get('mirror_draft_id'):
+        return dict(json.loads(known.get('mirror_json') or '{}'),draft_id=known['mirror_draft_id'])
+    try:
+        demo=broker_orders.create(demo_market_stream.snapshot(),side=live_draft['side'],lot=live_draft['lot'],
+            order_type=live_draft['order_type'],limit_price=live_draft.get('limit_price'),
+            sl=live_draft.get('sl'),tp=live_draft.get('tp'),retrieval=dict(status='MIRROR',total=0,mirror_of=live_draft['id']))
+        receipt=broker_orders.confirm(demo['id'],demo['revision'],'mirror-'+body.idempotency_key)
+        mirror=dict(status=receipt.get('status'),order_id=receipt.get('order_id'),error_code=receipt.get('error_code'))
+        _rq3_record(demo_rq3,broker_orders.drafts.get(demo['id']) or {},receipt,body,mirror_of=live_draft['id'])
+    except DomainError as error:
+        demo=None;mirror=dict(status='FAILED',reason=str(error))
+    try:live_rq3.set_mirror(live_draft['id'],demo['id'] if demo else None,mirror)
+    except (OSError,sqlite3.Error):pass
+    return dict(mirror,draft_id=demo['id'] if demo else None)
 
 
 @app.get('/api/live/drafts/{draft_id}/status')
@@ -944,6 +998,8 @@ def broker_live_status(request:Request,draft_id:str):
     if not _local_broker_access(request):raise HTTPException(403,'LIVE委託僅供本機查看')
     result=live_broker_orders.status(draft_id)
     _live_plan_receipt(draft_id,result)
+    try:live_rq3.refresh_receipt(draft_id,result)
+    except (OSError,sqlite3.Error):pass
     return JSONResponse(content=result,headers={'Cache-Control':'no-store'})
 
 
@@ -983,6 +1039,7 @@ def broker_demo_confirm(request: Request, draft_id: str, body: BrokerConfirmInpu
         draft=broker_orders.drafts.get(draft_id) or {};key=draft.get('account_key')
         if key:trade_plans.attach_receipt(key,draft_id,result)
     except (OSError,sqlite3.Error,ValueError,DomainError):pass
+    _rq3_record(demo_rq3,broker_orders.drafts.get(draft_id) or {},result,body)
     return result
 
 
@@ -995,6 +1052,8 @@ def broker_demo_order_status(request: Request, draft_id: str):
         key=(demo_market_stream.snapshot().get('account') or {}).get('account_key')
         if key:trade_plans.attach_receipt(key,draft_id,result)
     except (OSError,sqlite3.Error,ValueError,DomainError):pass
+    try:demo_rq3.refresh_receipt(draft_id,result)
+    except (OSError,sqlite3.Error):pass
     return JSONResponse(content=result, headers={'Cache-Control': 'no-store'})
 
 

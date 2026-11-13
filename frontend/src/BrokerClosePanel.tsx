@@ -8,16 +8,16 @@ import {confirmLeg,draftLeg,dropLegDraft,legKindFor,legKindLabel,legRequest,type
 type CloseDraft={id:string;revision:number;status:string;intent:'CLOSE';position_id:string;
   side:'BUY'|'SELL';lot:string;price:string;order_type?:string;limit_price?:string|null;expires_at_utc:string;explanation:string;
   partial?:boolean;position_lot?:string;remaining_lot?:string;close_pct?:string};
-type CloseResult={status:string;client_order_id?:string;position_id?:string;order_id?:string|null;
+type CloseResult={mirror?:{status?:string;reason?:string|null;order_id?:string|null;draft_id?:string|null};status:string;client_order_id?:string;position_id?:string;order_id?:string|null;
   execution_price?:string|null;message?:string;error_code?:string|null;status_observed_at_utc?:string;local_rejection?:boolean};
 const pending=(status:string)=>['UNKNOWN','ACCEPTED','PARTIALLY_FILLED'].includes(status);
 export class CloseConfirmError extends Error{
   constructor(message:string,public readonly safeRejected:boolean){super(message);this.name='CloseConfirmError';}
 }
-export async function confirmBrokerClose(id:string,revision:number,idempotencyKey:string,environment:'demo'|'live'='demo'):Promise<CloseResult>{
+export async function confirmBrokerClose(id:string,revision:number,idempotencyKey:string,environment:'demo'|'live'='demo',extra:Record<string,unknown>={}):Promise<CloseResult>{
   // Preserve explicit server rejection status; api() exposes only a plain Error.
   const response=await fetch(`/api/${environment==='live'?'live':'broker'}/drafts/${encodeURIComponent(id)}/confirm`,{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision,idempotency_key:idempotencyKey})});
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...extra,revision,idempotency_key:idempotencyKey})});
   const content:unknown=await response.json().catch(()=>null);
   if(!response.ok){
     const detail=content&&typeof content==='object'&&'detail' in content&&typeof content.detail==='string'?content.detail:null;

@@ -266,3 +266,8 @@ footer {padding:9px 30px}
 .close-leg-list li small.negative{color:var(--negative)}
 .close-leg-list li button{margin-left:auto;min-height:30px;padding:4px 10px;font-size:13px}
 .close-legs>small{color:var(--muted);line-height:1.5}
+/* RQ3 experiment inputs */
+.rq3-prior label{display:flex;flex-direction:column;gap:4px;font-size:14px;margin:6px 0}
+.rq3-prior input{width:100%;box-sizing:border-box;margin-top:4px}
+.rq3-mirror{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5;margin:8px 0}
+.rq3-mirror input{margin-top:4px}

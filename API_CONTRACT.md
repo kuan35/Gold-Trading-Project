@@ -487,3 +487,8 @@ Results retain the standard case response, add `retrieval_method`, `hour_path_ra
 - 條件狀態：ACTIVE（等待到價）→ SENT／DONE／FAILED，或 CANCELLED、VOIDED（部位連續兩次讀取不存在或方向改變）、UNKNOWN（送出中斷，勿重送）。觸發：多單看賣出價、空單看買進價；TP 到價或更好、SL 到價或更差；只用 CONNECTED、CURRENT 且 5 秒內報價。觸發時以 `trigger_close` 建立並確認市價減碼（同既有檢查與防重送 journal），每個條件只送一次；未送出（如報價變動過大）則保持 ACTIVE 並 5 秒後重試。
 - 同一部位所有進行中條件合計不得超過持有手數；手動減碼後剩餘若不夠執行既有條件會被擋，整筆平倉不受限（條件隨後作廢）。
 - 對話 `interpret` 的 PROTECT `action` 新增 `partial`／`pct`（「空單停利3850平一半」），前端以到價自動減碼確認卡處理；只說價格不說比例時仍是整筆停損停利。
+
+2026-11-13 RQ3 實驗：
+- `POST /api/broker/drafts/{id}/confirm` 與 `/api/live/drafts/{id}/confirm` 的 body 新增可選 `prior_side`（BUY／SELL／WAIT／UNDECIDED）、`prior_note`（≤500）、`prior_set_at_utc`：使用者問 AI 前的判斷，只寫入 RQ3 實驗紀錄。
+- LIVE confirm 新增 `mirror_demo:boolean`。LIVE 回報 ACCEPTED／PARTIALLY_FILLED／FILLED 後，後端以同一草稿的方向、手數、單型、限價、停損停利建立並確認 DEMO 草稿（DEMO 自己的報價、帳戶、檢查與 journal）；回應多一個 `mirror:{status,order_id?,error_code?,reason?,draft_id}`，status 可為 ACCEPTED／FILLED／REJECTED／UNKNOWN／FAILED（DEMO 未送出，附原因）／SKIPPED（LIVE 未被接受）。同一張 LIVE 草稿重複確認時回傳先前的同步結果，不會再下第二張 DEMO。
+- 確認開倉單後寫入 `private/rq3_{demo,live}.sqlite3`（草稿、程式當時 trade_advice 的方向與停損停利、是否依程式建議、問 AI 前判斷、同步對應、券商回報）；status 查詢會補上 order_id／position_id。報表 `python -m scripts.rq3_report`（見 `docs/rq3_experiment_protocol_20261113.md`）讀這兩個檔、券商成交明細與 `history_native` 5 分 K，產出投影片 RQ3 表格。

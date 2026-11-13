@@ -1,3 +1,14 @@
+## 2026-11-13 — RQ3 實驗工具：同步下 DEMO、實驗紀錄、回測報表、實驗規程（Claude Code）
+
+- 使用者以 experiment-design 技能規劃 RQ3（人機協作 DEMO／LIVE 一週 vs 純規則、Buy and Hold、均線交叉、通道突破），要求「都做」。
+- 後端：新增 `backend/rq3_log.py`（DEMO／LIVE 各一個 `private/rq3_{demo,live}.sqlite3`；確認開倉單時記錄委託、草稿凍結的程式建議＝系統單獨影子、是否依建議、問 AI 前判斷與寫入時間、同步對應、券商回報）；`backend/app.py` 確認端點寫入紀錄、status 補 order／position、`BrokerConfirmInput` 新增 `prior_*` 與 `mirror_demo`，LIVE 被接受後以相同使用者輸入在 DEMO 建草稿並確認一次（重複確認回傳既有結果）。新增 `backend/rq3_backtest.py`（每 0.01 手共同單位、Buy and Hold、MA、Donchian、影子停損停利模擬、Wilson 區間、最大回撤、符號檢定）與 `scripts/rq3_report.py`（讀實驗紀錄、券商成交明細、`history_native` 5 分 K、`trade_advice_replay` JSON，輸出投影片表格＋配對比較＋改變想法分組＋同步滑價＋參數敏感度）。
+- 前端（發布 checkout）：新增 `Rq3Prior.tsx`（下單面板「RQ3 實驗：問 AI 前你的判斷」）；`ConversationOrderReview.tsx` LIVE 核對多「同步下到 DEMO」勾選與同步結果；`BrokerClosePanel.tsx` `confirmBrokerClose` 可帶額外欄位；樣式與測試。
+- 文件：`product/docs/rq3_experiment_protocol_20261113.md`（加入公開白名單）、`API_CONTRACT.md` 11/13 RQ3 段、根目錄／產品／發布 AGENTS.md 記錄同步單決定。
+- 試跑：2026-10-26～10-30 真實 DEMO 行情產出六列（純規則 18 次訊號 2 次進場、Buy and Hold -121.78、MA20/60 30 筆、Donchian 20/10 47 筆，USD／0.01 手）；回放 1,172 時點因 K 棒缺口略過、185 可評估。輸出在 `private/rq3/dryrun_1026.*`。
+- 驗證：後端新增 `test_rq3.py` 9 項；發布後端 1156 passed、1 skipped；前端 258 passed、兩種打包成功。瀏覽器 LIVE 實測：問 AI 前判斷欄位可填、按「檢查」後核對畫面有同步勾選與「確認送出 LIVE 委託＋同步 DEMO」；未按確認、草稿已取消（此次檢查留下一筆 LIVE 交易計畫，可在「計畫」刪除）。
+- 待辦：實驗週前確認 DEMO 歷史 K 棒完整；實驗結束依規程第 6 節三個指令產表。
+- branch／commit：發布 checkout `main` 本機提交，未推送。
+
 ## 2026-11-13 — LIVE 13:30 針形止損與本機紀錄錯置成交價（Claude Code）
 
 - 使用者 LIVE 做空限價 0.02 手 @3893（停損 3898、停利 3886），13:30:08 UTC 以 3893.05 成交，22 秒後 13:30:30 停損成交 3898.45（滑價 0.45），已實現 -10.80 USD，淨值 100→89.20。LIVE 5 分 K：13:30 開 3880.23、高 3905.93、收 3904.37（5 分鐘漲約 25 美元），13:35 回落至 3891，之後約 3892。13:30 UTC＝紐約 8:30，美國經濟數據常見公布時間；本機經濟日曆無當日資料，未確認是哪一項。

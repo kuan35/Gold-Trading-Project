@@ -32,6 +32,7 @@ FILES.update({
  'docs/matched_pool_results_20261110.md',
  'docs/order_controls_20261110.md',
  'docs/pending_cancel_and_refresh_20261110.md',
+ 'docs/rq3_experiment_protocol_20261113.md',
 })
 PUBLIC_DATA={'trader-cases.json','trader-market-index.json','trader-case-reference-times.json','synthetic-query-profiles.json'}
 def public_files(root=ROOT):
