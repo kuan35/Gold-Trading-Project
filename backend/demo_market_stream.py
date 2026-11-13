@@ -252,7 +252,9 @@ class DemoMarketStream:
             latest=self._order_results.get(ident)
             data=self._history.get('broker_orders',{})
             if data.get('status')=='CURRENT':
-                row=next((r for r in data.get('items',[]) if r.get('client_order_id')==ident),None)
+                # The position's SL/TP protection order carries the same client id; it is
+                # not the submitted order, so it must not supply its id or fill price.
+                row=next((r for r in data.get('items',[]) if r.get('client_order_id')==ident and r.get('order_type')!='PROTECTION'),None)
                 if row:
                     from .order_binding import history_result
                     command=self._commands.get(ident)

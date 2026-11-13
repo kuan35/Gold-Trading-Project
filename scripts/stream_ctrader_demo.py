@@ -415,6 +415,11 @@ def run(config: dict[str, str], *, readonly_live: bool=False, trade_live: bool=F
         if int(event.ctidTraderAccountId) != account_id or not event.HasField('order'):
             return None
         order = event.order
+        if order.HasField('orderType') and int(order.orderType) == 4:
+            # The broker's own SL/TP order for the position inherits our clientOrderId;
+            # its events are not a reply to the submission (2026-11-13 LIVE: its stop fill
+            # overwrote the entry's order id and fill price in the journal).
+            return None
         position_id=str(event.position.positionId) if event.HasField('position') else str(order.positionId) if order.HasField('positionId') else None
         client_order_id = request_ident or order_ids.get(int(order.orderId))
         if not client_order_id and order.HasField('closingOrder') and order.closingOrder:

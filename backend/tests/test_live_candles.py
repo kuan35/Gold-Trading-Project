@@ -134,3 +134,29 @@ def test_chart_sse_is_local_only_and_display_stream_has_no_order_permission(monk
     request.client.host='192.0.2.1'
     assert app.broker_demo_chart_stream(request,'5m').status_code==403
     assert app.broker_demo_close_draft(request,'12').status_code==403
+
+
+def test_the_positions_protection_order_never_answers_for_the_submitted_entry():
+    # 2026-11-13 LIVE: cTrader's SL/TP order inherited the entry's clientOrderId and its
+    # stop fill (3898.45) replaced the entry's order id and fill price (3893.05).
+    import ast
+    from pathlib import Path
+    from types import SimpleNamespace as N
+    from backend.demo_market_stream import DemoMarketStream
+    class Proto(N):
+        def HasField(self,name):return hasattr(self,name)
+    tree=ast.parse(Path('scripts/stream_ctrader_demo.py').read_text(encoding='utf-8'))
+    run=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='run')
+    callback=next(n for n in run.body if isinstance(n,ast.FunctionDef) and n.name=='execution_result')
+    scope={'account_id':7,'order_ids':{401713789:'gd-live-entry'},'request_commands':{}}
+    exec(compile(ast.Module(body=[callback],type_ignores=[]),'callback','exec'),scope)
+    stop=Proto(orderId=401719408,orderType=4,positionId=12,closingOrder=True,clientOrderId='gd-live-entry',executionPrice=3898.45)
+    assert scope['execution_result'](Proto(ctidTraderAccountId=7,order=stop,executionType=3)) is None
+    entry=Proto(orderId=401713789,orderType=2,positionId=12,clientOrderId='gd-live-entry',executionPrice=3893.05)
+    assert scope['execution_result'](Proto(ctidTraderAccountId=7,order=entry,executionType=3))['execution_price']=='3893.05'
+    stream=DemoMarketStream()
+    stream._history['broker_orders']=dict(status='CURRENT',items=[
+        dict(client_order_id='gd-live-entry',order_id='401719408',order_type='PROTECTION',intent='CLOSE',status='FILLED',execution_price='3898.45'),
+        dict(client_order_id='gd-live-entry',order_id='401713789',order_type='LIMIT',intent='OPEN',status='FILLED',execution_price='3893.05')])
+    stored=stream.order_status('gd-live-entry')
+    assert (stored['order_id'],stored['execution_price'])==('401713789','3893.05')
