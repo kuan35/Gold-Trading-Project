@@ -50,8 +50,8 @@
       "sha256": "89cd7a1982b1bf9419a05a7519423d0d82409eb7c9e2341add813f0a871b1c2f"
     },
     "HANDOFF.md": {
-      "bytes": 75820,
-      "sha256": "d6b58eff8abf07c12512bdc87f9244c8fd7b306795797f5ddb4887f9811d6b4b"
+      "bytes": 77188,
+      "sha256": "936a4732215e38f46dc78f2e4e019ec4de00612bb0fed1db7ed2c0de653f7cc4"
     },
     "LICENSE": {
       "bytes": 1304,
@@ -238,8 +238,8 @@
       "sha256": "cb91cb826140a4aa32d25de47447bb11eeb97a9d10ecad08f9d172860f21960d"
     },
     "backend/live_orders.py": {
-      "bytes": 3974,
-      "sha256": "8142338b5dd2e3f3b68e92abec9675c3c9072d3245eb7bf743ef80ec9c6834e3"
+      "bytes": 4520,
+      "sha256": "5e4e8f69cbece10a88cd03f1016fdbe0cd307c9a9de825c27e363e7a61c05c9a"
     },
     "backend/live_readonly.py": {
       "bytes": 1025,
@@ -274,8 +274,8 @@
       "sha256": "f54f840cfda11a82e1e48a31a22d30935011c27892810ce8bdfd381a374862c3"
     },
     "backend/margin_cache.py": {
-      "bytes": 1572,
-      "sha256": "0c18e02c3a6f13eb4483081c3555914714f982629bbcc90777066df1c9b46dd9"
+      "bytes": 1813,
+      "sha256": "de230b00322698e0fe73e9af4d709a4ea646d9e3ff4b1600b60b8ad1f6ecb2e8"
     },
     "backend/market.py": {
       "bytes": 2323,
@@ -590,8 +590,8 @@
       "sha256": "7aac5605e3d9403bcdaca09cb67c2a884246c5e938af082d0a24830d049a7eac"
     },
     "backend/tests/test_live_orders.py": {
-      "bytes": 4457,
-      "sha256": "ac5c64239bc618165469f2c67ffcc5b4877f4f2013053c6d8ef7baa9f1108643"
+      "bytes": 5210,
+      "sha256": "a231f0ebe75b1990ecdc6f5f25f9e6df7808c1e759ebf28f9291387d07ab8e3e"
     },
     "backend/tests/test_live_quote_initialization.py": {
       "bytes": 484,
@@ -654,8 +654,8 @@
       "sha256": "64e06c7b42c906f0f0ebe7e67985752c1441c34f39cc6b1a4c96b6f674061195"
     },
     "backend/tests/test_margin_stream.py": {
-      "bytes": 2870,
-      "sha256": "19cbdf2df9e3561c98513c106101190849027dd4ca78a5830485ceb81b165d96"
+      "bytes": 3447,
+      "sha256": "1597f6cd73e4c5c59e1995d856e674badbfb5a9cfcc059a7fc464f63581feaa7"
     },
     "backend/tests/test_market_case_brief.py": {
       "bytes": 7327,

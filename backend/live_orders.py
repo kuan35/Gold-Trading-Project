@@ -4,6 +4,7 @@ from pathlib import Path
 from time import monotonic, sleep
 
 from .broker_orders import BrokerOrders
+from .demo_market_stream import _margin_context
 from .engine import DomainError
 from .live_risk import LiveLimits, check_live_open
 from scripts.live_readonly_policy import load_live_trade_config
@@ -37,7 +38,12 @@ class LiveBrokerOrders(BrokerOrders):
         # asks, so wait briefly for the reply instead of failing every first check.
         deadline = monotonic() + MARGIN_WAIT_SECONDS
         margin = self.stream.expected_margin(snapshot, draft['volume_cents'])
-        while margin is None and monotonic() < deadline:
+        while (margin is None or margin.get('status') != 'AVAILABLE') and monotonic() < deadline:
+            current = getattr(self.stream, 'snapshot', None)
+            if current and _margin_context(current()) != _margin_context(snapshot):
+                # The account changed after this check began (e.g. an order was just
+                # cancelled or filled); its margin can never match this snapshot.
+                raise DomainError('帳戶的持倉或掛單剛有變動（例如剛取消或成交），請再按一次「檢查」', 409)
             sleep(0.2)
             margin = self.stream.expected_margin(snapshot, draft['volume_cents'])
         return check_live_open(snapshot, draft, limits, margin)

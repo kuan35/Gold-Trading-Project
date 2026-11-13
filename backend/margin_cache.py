@@ -35,6 +35,10 @@ class MarginCache:
         self.pending = None
         if not 0 <= now-pending['started'] < 5:
             return False
+        if data.get('status') != 'AVAILABLE':
+            # A transient failure (e.g. the reply crossed an account refresh) is not
+            # cached: the next read asks again instead of failing for 5 seconds.
+            return False
         self.cached = dict(volume=pending['volume'], started=pending['started'],
                            data={k:v for k,v in data.items() if k != 'request_id'})
         return True

@@ -100,3 +100,20 @@ def test_first_check_waits_for_the_broker_margin_reply(tmp_path, monkeypatch):
     silent.expected_margin = lambda _snapshot, _volume: None
     with pytest.raises(DomainError, match='預估保證金尚未就緒'):    # a broker that never answers still blocks
         create(service(tmp_path / 'silent', silent))
+
+
+def test_a_check_racing_an_account_change_says_to_check_again(tmp_path, monkeypatch):
+    from backend import live_orders
+    monkeypatch.setattr(live_orders, 'MARGIN_WAIT_SECONDS', 2)
+    stream = FakeLiveStream()
+    replies = [None, dict(status='UNAVAILABLE')]
+    def margin_reply(_snapshot, _volume):
+        if replies:
+            return replies.pop(0)
+        stream.value['account']['all_pending_orders_count'] = 1     # an order changed meanwhile
+        stream.value['account']['pending_orders'] = [dict(id='9', side='SELL', volume_units='2')]
+        return None
+    stream.expected_margin = margin_reply
+    with pytest.raises(DomainError, match='請再按一次'):
+        create(service(tmp_path, stream))
+    assert stream.calls == []

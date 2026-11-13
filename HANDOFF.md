@@ -1,3 +1,11 @@
+## 2026-11-13 — 取消舊單後重掛 LIVE 仍顯示「預估保證金尚未就緒」（Claude Code）
+
+- 使用者 12:56 取消 LIVE 限價單後重掛做空 0.02 手 @3893，多次按檢查皆 503「LIVE 券商預估保證金尚未就緒」。同時唯讀預覽可取得券商保證金 77.78 USD（淨值 100 足夠），之後單次重現檢查成功 → 間歇性問題。
+- 原因：(1) worker 若保證金回覆跨過帳戶刷新（account_generation 改變）會回 UNAVAILABLE，`MarginCache` 把失敗也快取 5 秒，期間每次檢查都失敗，先前的 4 秒等待只在「尚無回覆」時重試；(2) 檢查開始後帳戶持倉／掛單若變動（如剛取消），快照與目前帳戶不符，保證金永遠對不上，等待逾時後顯示同一個誤導訊息。
+- 修正：`backend/margin_cache.py` 不快取非 AVAILABLE 回覆（下一次讀取重新查詢）；`backend/live_orders.py` 等待期間遇 UNAVAILABLE 也重試，且偵測帳戶已變動時改回「帳戶的持倉或掛單剛有變動…請再按一次『檢查』」。新增測試 2 項。
+- 驗證：發布後端 1146 passed、1 skipped；重啟後端後以使用者相同參數連續 3 次建立 LIVE 草稿皆成功（保證金 77.79、停損 10.00），每次立即取消，未送單。
+- branch／commit：發布 checkout `main` 本機提交，未推送。
+
 ## 2026-11-13 — 送出 LIVE 單後無法切回 DEMO（Claude Code）
 
 - 使用者在 LIVE 送出做空限價 0.02 手 @3900（停損 3905、停利 3890，券商 ACCEPTED，掛單中）後，上方「交易環境」無法切換。原因：送出後委託卡 `onLock(busy||result)` 鎖住委託，`ConversationWorkspace` 也用同一個 lock 停用環境切換與 App 的 workspaceBusy，直到按「準備下一筆委託」。

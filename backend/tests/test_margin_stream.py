@@ -49,3 +49,14 @@ def test_installed_official_protobuf_margin_money_and_default_precision():
     response=ProtoOAExpectedMarginRes(ctidTraderAccountId=1)
     response.margin.add(volume=5000,buyMargin=100000,sellMargin=110000)
     assert decode_margin(response,1,5000,'USD')['buy']=='1000.00'
+
+
+def test_a_failed_margin_reply_is_not_cached_so_the_next_read_asks_again():
+    from backend.margin_cache import MarginCache
+    cache = MarginCache()
+    _value, first = cache.get('ctx', 200, now=10)
+    assert cache.accept(dict(request_id=first['request_id'], status='UNAVAILABLE'), now=10.2) is False
+    value, again = cache.get('ctx', 200, now=11.1)
+    assert value is None and again is not None                   # asks again after the 1 s spacing
+    assert cache.accept(dict(request_id=again['request_id'], status='AVAILABLE', sell='77.84'), now=11.3)
+    assert cache.get('ctx', 200, now=11.5)[0]['sell'] == '77.84'
