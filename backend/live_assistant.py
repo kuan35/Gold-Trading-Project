@@ -84,12 +84,21 @@ LIVE_SYSTEM+='''\nhistory.query_shape與history.shape是固定格式的進場前
 CHART_FACT_TEXT='附圖與chart_bars是同一快照的已收K棒（五分K最近{{chart_5m_count}}根、一小時K最近{{chart_1h_count}}根，時間為UTC），圖上標出均線、程式支撐壓力候選、固定事件區間與下方券商tick量能；可依圖自行判讀K棒形態、量能配合、高低點、斜率線（趨勢線）與前高前低。'
 CHART_INSTRUCTION_COMMON='''
 這次你要自己看盤，不只是轉述程式結論。回答盤面、方向、點位、進出場或風險問題時，至少一段要寫你自己的讀圖判讀，該段fact_ids必須包含chart：看K棒形態（長上下影線、吞噬、連續陽線或陰線、十字星）、高低點是否墊高或降低、價格靠近哪個前高前低、是否假突破後收回、斜率線（趨勢線）方向，再說這些對方向或進出場的意義。看圖得到的支撐壓力是你的判讀，要和程式轉折參考分開講，一致或不一致都要說；看不清楚或資料不足就直說。
-讀圖段落可以直接寫價位，但只能原樣抄chart_bars裡某一根K棒的開、高、低、收數字（含兩位小數），同一句說明是哪一根，例如「5分K UTC 13:30那根最高3905.93」；時間只寫UTC HH:MM。不得寫其他自己算的數字：平均、差距、中間價、目標價、根數都不行；指標與均價數值仍只能用facts的{{token}}。量能只說相對大小（放量、縮量、突破時有沒有量），不要寫tick數字；量比用volume事實的token。這段說明取代前面「不用讀圖片」與「禁止自行寫任何價格」的限制，但只限讀圖段落。'''
+讀圖段落可以直接寫價位，但只能原樣抄chart_bars裡某一根K棒的開、高、低、收數字（含兩位小數），同一句說明是哪一根，例如「5分K UTC 13:30那根最高3905.93」；時間只寫UTC HH:MM。不得寫其他自己算的數字：平均、差距、中間價、目標價、根數都不行；指標與均價數值仍只能用facts的{{token}}。量能只說相對大小（放量、縮量、突破時有沒有量），不要寫tick數字；量比用volume事實的token。這段說明取代前面「不用讀圖片」與「禁止自行寫任何價格」的限制，但只限讀圖段落。
+第一段（綜合建議、這筆委託評估或直接回答問句的那段）也必須用到你看圖的判讀：fact_ids要包含chart，理由中至少一句寫你在圖上看到的K棒形態、量能配合或高低點變化（價位一樣只能抄K棒開高低收），讓結論真的參考你看到的盤面。你看圖得到的支撐壓力與程式轉折參考或advice.protection不同時，第一段要明說進場、停損、停利採用哪一個價位及原因；採用看圖價位時要寫清楚是看圖判讀的K棒價位。這一點優先於前面「進場、停損、停利只能引用advice.protection或levels」的限制。後面可以再用一段寫較細的讀圖說明。
+價位寫法：一定照抄chart_bars的兩位小數原值，並說是哪一根。合法：「5分K UTC 15:40那根最高3891.02」。不合法：「3868附近」「3867～3872一帶」「約3870」，因為這些不是任何一根K棒的開高低收。想講一段區間時，用兩根K棒的原值，例如「UTC 15:15最低3854.98到UTC 15:00最高3863.38之間」；說不出原值就只用文字描述，不寫數字。'''
 CHART_INSTRUCTION_IMAGE='''
 本次附上同一快照的K線圖：上方五分K、下方一小時K，綠色陽線、紅色陰線，橘線為最近20根均價、藍線為最近60根均價，綠虛線S為程式支撐候選、紅虛線R為程式壓力候選，灰虛線RangeHi／RangeLo與灰底框為固定事件區間，紫線Stop／Target為程式停損停利參考，黑點線Bid為快照當時可賣出價，每格下方柱狀是券商tick量能（報價活躍度，不是成交手數）。chart_bars是同一張圖的原始數據（每列為UTC時間、開、高、低、收、tick量）。'''+CHART_INSTRUCTION_COMMON
 CHART_INSTRUCTION_BARS='''
 本次沒有圖片，只附chart_bars原始K棒數據（每列為UTC時間、開、高、低、收、tick量；五分K與一小時K），program_lines是程式支撐（S）壓力（R）與停損停利線。請依這些數據自己想像圖形判讀。'''+CHART_INSTRUCTION_COMMON
 CHART_RETRY_HINT='\n讀圖段落的價位只能原樣抄chart_bars某一根K棒的開高低收（兩位小數），時間寫UTC HH:MM，該段fact_ids要含chart；其他段落的數字一律用{{token}}。'
+def chart_rejection_hint(rejections):
+    """Quote the model's own rejected wording so the retry fixes that exact phrase."""
+    quoted=[r.split(':',1)[1].strip() for r in rejections or [] if r.startswith('invented number:')][:2]
+    return ''.join('\n上一次這句被退回：「'+q+'」——裡面的數字不是任何一根K棒的開高低收，請改抄某根K棒的兩位小數原值，或改用文字描述。' for q in quoted)
+
+
+CHART_SUMMARY_HINT='\n上一次第一段（綜合建議）沒有用到你看圖的判讀而被退回：第一段fact_ids要加chart，理由中至少一句寫你在圖上看到的K棒形態、量能或高低點（價位只能抄K棒開高低收）；看圖與程式支撐壓力不同時，說明進場與停損採用哪一個。'
 
 
 def attach_chart_refs(sections,source_map,numbers):
@@ -698,6 +707,7 @@ def respond_context(context,question,*,enabled=False,previous_questions=None,fro
     prior=previous_questions or [row['user'] for row in memory]
     relevant_question=selection_question(question,prior)
     raw=fallback_sections(context,relevant_question)
+    pending=None
     if enabled:
         history=[mask_context_text(scrub(q[:600])) for q in prior[-4:] if isinstance(q,str)]
         payload=dict(source=context['source'],as_of_utc=context['as_of_utc'],quote_time_utc=context['quote_time_utc'],previous_questions=history,analysis_mode=base['analysis_mode'])
@@ -751,7 +761,9 @@ def respond_context(context,question,*,enabled=False,previous_questions=None,fro
         if contract is not None:
             memory_instruction+='\n第一段必須簡短、約三句、只引用三至五項必要fact（每段上限八項），同時呈現當時盤面與同匹配池歷史支持／反證，不能只把歷史另放第二段：引用summary_contract的market_fact_ids之一及其判讀token、history.aggregate的一組pool_token_pairs（整體數字及有效分母）、一個shape_fact_ids及其事件／末段／三段差異token，並用支持、反證、衝突或差異說明與本筆計畫的關係。第一段的fact_ids須包含這些實際用到的事實；數字／判讀仍只寫原token。例：當時{{f5_live_reading_state}}；同池{{pool_price_count}}筆有效原單平均價格報酬{{pool_mean_return}}%是歷史參照，但案例事件{{hist1_event_state}}仍須核對當時條件。例子僅示範結構，缺少該token就用此次可用token，不猜資料；不能把歷史比例稱為本次勝率。不要只列數據，明說它支持還是反駁你的條件式計畫。每段fact_ids最多八項，不要一次引用五個案例。不要另寫任何獲利機率或保證的句子，歷史獲利比例只說是歷史描述；沒有該token就略過，不能發明占位符。'
         if chart_state:memory_instruction+=CHART_INSTRUCTION_IMAGE if chart_png else CHART_INSTRUCTION_BARS
-        feedback=''
+        feedback='';pending=None
+        # A trade plan written while a chart was attached must draw on it.
+        summary_needs_chart=bool(chart_state) and (advice is not None or frozen)
         for attempt in (1,2):
             response=explain_context({},scrub(question),catalog=payload,system_prompt=LIVE_SYSTEM+memory_instruction+feedback,request_opt_in=enabled,**options,**({'image_png':chart_png} if chart_png else {}))
             base.update(model=response.get('model'),requested_effort=response.get('requested_effort',effort),llm_status=response['status'],attempts=attempt)
@@ -773,15 +785,28 @@ def respond_context(context,question,*,enabled=False,previous_questions=None,fro
                                 section['chart_reading']=True;section['chart_refs']=refs.get(id(section),[])
                         first=next((s for s in sections if s.get('chart_reading')),None)
                         if first is not None and merged:first['chart_refs']=first['chart_refs']+[r for r in merged if r not in first['chart_refs']]
+                        # The model's own first paragraph (its summary) must have passed and cite the chart.
+                        lead=next((s for s in sections if s.get('source')=='model' and raw_sections and source_map.get(id(s)) is raw_sections[0]),None)
                         base['chart_reading']=dict(status=chart_state if any(s.get('chart_reading') for s in sections) else 'NOT_USED_BY_MODEL',
-                            intervals=[k for k in ('5m','1h') if k in payload['chart_bars']],image=bool(chart_png and response.get('image_attached')))
+                            intervals=[k for k in ('5m','1h') if k in payload['chart_bars']],image=bool(chart_png and response.get('image_attached')),
+                            summary_uses_chart=bool(lead and lead.get('chart_reading')))
                     prefix='部分模型段落未通過資料檢查，已保留有依據的解讀。\n\n' if repaired else ''
                     if summary_state=='INCOMPLETE_HISTORY':prefix+='模型摘要未完成歷史關聯；下方另列同快照程式歷史證據。\n\n'
+                    if summary_needs_chart and not base['chart_reading']['summary_uses_chart'] and attempt==2:prefix+='綜合建議未使用讀圖；看圖判讀見下方段落。\n\n'
                     if frozen:prefix='以下回看草稿建立時快照，並非現在行情。\n\n'+prefix
                     reply_provider='claude_market_analysis' if response.get('provider')=='claude_code' else 'codex_market_analysis' if response.get('provider')=='codex' else 'groq_market_analysis'
-                    return dict(base,llm_status='partial_grounding' if repaired or summary_state=='INCOMPLETE_HISTORY' else 'ok',
+                    result=dict(base,llm_status='partial_grounding' if repaired or summary_state=='INCOMPLETE_HISTORY' else 'ok',
                         summary_evidence_state=summary_state,summary_evidence_missing=summary_missing,
                         provider=reply_provider,sections=sections,message=prefix+'\n\n'.join(s['title']+'\n'+s['text'] for s in sections))
+                    if summary_needs_chart and not result['chart_reading']['summary_uses_chart']:
+                        if attempt==1:
+                            # Keep this grounded answer in case the retry fails outright.
+                            pending=result;feedback=CHART_SUMMARY_HINT+CHART_RETRY_HINT+chart_rejection_hint(result.get('section_rejections'))
+                            continue
+                        # A retry that still ignores the chart and lost more paragraphs is not an improvement.
+                        if pending is not None and len(pending.get('section_rejections') or [])<len(result.get('section_rejections') or []):
+                            break
+                    return result
                 except (ValueError,KeyError,TypeError) as exc:
                     base['llm_status']='invalid_grounding';base['summary_evidence_state']='MODEL_REJECTED'
                     known={'unverified claim','invented number','unknown value','invalid references','no grounded narrative','too long','invalid model sections'}
@@ -789,7 +814,10 @@ def respond_context(context,question,*,enabled=False,previous_questions=None,fro
             # Only the model's own output is worth one more try; login, quota,
             # timeout and busy would fail the same way again.
             if attempt==2 or base['llm_status'] not in RETRYABLE:break
-            feedback=retry_hint(base['llm_status'],base.get('grounding_failure_code'))+(CHART_RETRY_HINT if chart_state else '')
+            feedback=retry_hint(base['llm_status'],base.get('grounding_failure_code'))+(CHART_RETRY_HINT+chart_rejection_hint(base.get('section_rejections')) if chart_state else '')
+    if pending is not None:
+        pending=dict(pending,message='綜合建議未使用讀圖；看圖判讀見下方段落。\n\n'+pending['message'])
+        return pending
     # Program sections are a deterministic ledger, not a model's length-limited
     # narrative. Validate each section without letting an extra risk group
     # turn an otherwise valid all-period fallback into an API error.

@@ -44,7 +44,8 @@ Since 2026-11-17 (owner decision) market/draft/plan chats may attach the same sn
 PNG (5m x60, 1h x20, averages, program S/R, no account data; official Claude/Codex CLIs only,
 Groq gets the raw bars as text) plus raw OHLC. A paragraph citing the `chart` fact may quote a
 price only when it is an exact OHLC value of one of those bars; other numbers stay fact tokens.
-The UI labels it 「AI 看圖判讀」 with the matched bars. Case entry/exit markers sit on the fill price.
+The UI labels it 「AI 看圖判讀」 with the matched bars. Since 2026-11-18 a trade plan's first
+paragraph (綜合建議) must cite `chart` too; one retry, then it is shown with a plain note. Case entry/exit markers sit on the fill price.
 
 For publication, read DATA_POLICY.md and use scripts/package_local.py. Do not
 git add the entire research workspace. Preserve .env*, private/, auth stores,

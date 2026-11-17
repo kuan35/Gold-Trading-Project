@@ -30,16 +30,16 @@
       "sha256": "b88d8d8b03027e75802f79ddf90e10378615b4ee60e01eaba7a52a7867142b36"
     },
     "AGENTS.md": {
-      "bytes": 3906,
-      "sha256": "39809dd87911cb43d4ef1fb611b9cdaeb2d06e7b73d0665b41f9d7dbdc49bfda"
+      "bytes": 4040,
+      "sha256": "a9fb52b10413b31c9b0c2b5e19a49cad4b4eb3f513c6848daa0d49d4393ce015"
     },
     "AI_SETUP.md": {
       "bytes": 4266,
       "sha256": "b5cc9d7632b69b18a4e21f7d35b7031d4e892efcc59e43690180918a28347a27"
     },
     "API_CONTRACT.md": {
-      "bytes": 92698,
-      "sha256": "27badcd5b8b5627ed9bf12a7b7501e81f1fdcfd6d22ec7ac4e675bb4374ad03f"
+      "bytes": 92911,
+      "sha256": "f42a6da76b22c3fdc2c1dcc3e888cd2bcc90a3c009e2f26534f50e9bdfb1d479"
     },
     "CLAUDE.md": {
       "bytes": 238,
@@ -50,8 +50,8 @@
       "sha256": "89cd7a1982b1bf9419a05a7519423d0d82409eb7c9e2341add813f0a871b1c2f"
     },
     "HANDOFF.md": {
-      "bytes": 83976,
-      "sha256": "5162ba94f78c1e868b295b4b3ea0fb01b68b0e68d97c1ed714e12104d6ade40b"
+      "bytes": 85810,
+      "sha256": "78c88f403ecc256eb54aebbfe4cff069b634c142c6632247210ff68f8e129218"
     },
     "LICENSE": {
       "bytes": 1304,
@@ -234,8 +234,8 @@
       "sha256": "38b023516eb342a1cc1793e5ac8cfbd1c5ca076463fa5163ac64a3d39d54c74d"
     },
     "backend/live_assistant.py": {
-      "bytes": 76840,
-      "sha256": "8c04dba9bce57d55e084ceff7b476676e280d2de69d5222ce61937b7586bd6b5"
+      "bytes": 80403,
+      "sha256": "ac5dadadd937d0f7a51072547859ac5ab50e263248c293877b4af970cb521718"
     },
     "backend/live_candidate_profile.py": {
       "bytes": 4782,
@@ -466,8 +466,8 @@
       "sha256": "ad6b039482a5c9e999970ca7db9591b8e334f750bebd0c2629481fa9887a4816"
     },
     "backend/tests/test_chart_reading.py": {
-      "bytes": 9390,
-      "sha256": "3c78ba3182fc50fba61e1ab2726307427c9e08b760934b7f514badb987b1b3f4"
+      "bytes": 13172,
+      "sha256": "8acd95475fa73efb9646ec24369ae454ea135864051090ce02c9cdef6fe633d1"
     },
     "backend/tests/test_claude_code.py": {
       "bytes": 7308,
@@ -1138,8 +1138,8 @@
       "sha256": "43010ceee42360d6a073730a6a59d1272a834b803f3c56f61adcd9f4af86f52e"
     },
     "frontend/src/ConversationReply.tsx": {
-      "bytes": 11052,
-      "sha256": "a12534357501c7bed4ed36215ab67144622b2bf6ab5c84fc56d18d5750c4a5a4"
+      "bytes": 11215,
+      "sha256": "eaf9387714251f0662d661295a09482820535ec870909536c37f3ed5c19d9d77"
     },
     "frontend/src/ConversationResize.tsx": {
       "bytes": 2619,
@@ -1186,8 +1186,8 @@
       "sha256": "03c37ab1dbd77e95674a0a541f23bf9effaae9736a02c0a415f488af18d42292"
     },
     "frontend/src/LiveAssistant.tsx": {
-      "bytes": 9869,
-      "sha256": "0fb0c9d0da0d9f3b46ed3e5b33f62e7bcd8723af13311a332158023a8fed02ad"
+      "bytes": 9897,
+      "sha256": "434e0a12e250258fb681f8c95e2abfcfd6a1ab1df258bee25f1a7d3524fe7ad8"
     },
     "frontend/src/LiveCandleChart.tsx": {
       "bytes": 5197,
@@ -1750,8 +1750,8 @@
       "sha256": "a2d1a84acb9219fb295e45d1feb5a418471963bb4876088612a827130edf22c5"
     },
     "frontend/tests/pinned-markers-and-chart-reading.test.ts": {
-      "bytes": 4070,
-      "sha256": "aaf72eab75f9379ac9159038b2340b07c5513cf64d8da76fd40e2ef309163466"
+      "bytes": 4929,
+      "sha256": "c7b78ed9cc5882e4b0650a634d38e0b637231ce53e775a46886093fc5ed9f5c0"
     },
     "frontend/tests/product-desk-ui.test.ts": {
       "bytes": 3125,

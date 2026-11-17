@@ -49,3 +49,12 @@ test('the model chart reading stays visible with its bar references and image li
  assert.match(html,/AI 看圖判讀/);assert.match(html,/對照K棒：4121.00＝5分K UTC 08:55 最高/);
  assert.match(html,new RegExp(`/api/assistant/snapshots/${'a'.repeat(64)}/chart.png`));
 });
+
+test('a trade summary that did not use the chart says so plainly',()=>{
+ const base=reply([{title:'綜合建議',text:'偏多',fact_ids:['f5.trend'],source:'model'}]);
+ const advice={action:'WAIT',headline:'建議先等待'} as unknown as MarketReply['trade_advice'];
+ const without=renderToStaticMarkup(createElement(ConversationReply,{reply:{...base,trade_advice:advice,chart_reading:{status:'IMAGE_AND_BARS',intervals:['5m'],image:true,summary_uses_chart:false}},onChart:()=>{},showTradeAdvice:false}));
+ assert.match(without,/綜合建議未使用讀圖/);
+ const used=renderToStaticMarkup(createElement(ConversationReply,{reply:{...base,trade_advice:advice,chart_reading:{status:'IMAGE_AND_BARS',intervals:['5m'],image:true,summary_uses_chart:true}},onChart:()=>{},showTradeAdvice:false}));
+ assert.doesNotMatch(used,/綜合建議未使用讀圖/);
+});

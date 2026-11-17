@@ -66,7 +66,7 @@ def test_model_gets_image_and_bars_and_may_quote_an_exact_bar_price(monkeypatch)
     assert reading['chart_reading'] is True
     assert reading['chart_refs'][0]['price'] == '4121.00'
     assert reading['chart_refs'][0]['bars'][0] == dict(interval='5m', time_utc='08:55', field='最高')
-    assert answer['chart_reading'] == dict(status='IMAGE_AND_BARS', intervals=['5m', '1h'], image=True)
+    assert answer['chart_reading'] == dict(status='IMAGE_AND_BARS', intervals=['5m', '1h'], image=True, summary_uses_chart=True)
 
 
 def test_price_not_on_any_bar_or_outside_a_chart_paragraph_is_rejected(monkeypatch):
@@ -175,3 +175,67 @@ def test_chart_carries_known_tick_volume_and_draws_without_it():
     assert inputs['frames']['5m']['bars'][-1]['volume'] is None
     assert chart_image.bars_payload(inputs)['5m'][-1][-1] is None
     assert chart_image.render_png(inputs).startswith(b'\x89PNG')
+
+
+ADVICE = dict(action='WAIT', headline='建議先等待', reason_code='INSUFFICIENT_PAIRS', reason='樣本不足。',
+              signal='跌破後收回', signal_code='RECLAIM_LOW', direction={'side': 'BUY', 'reason': '五分鐘末根高於均線。'})
+PLAIN = {'title': '綜合建議', 'text': '優先找回踩後做多的機會，若支撐失效就取消這個計畫。', 'fact_ids': ['f5.levels']}
+READ = {'title': '看圖', 'text': '5分K UTC 08:55那根最高4121.00，高點墊高。', 'fact_ids': ['chart']}
+LEAD = {'title': '綜合建議', 'text': '偏多，5分K UTC 08:55那根最高4121.00是眼前壓力，守住支撐再做多。', 'fact_ids': ['chart', 'f5.levels']}
+
+
+def plan_answer(monkeypatch, replies, advice=True):
+    calls = []
+
+    def provider(*args, **kwargs):
+        calls.append(kwargs['system_prompt'])
+        reply = replies[min(len(calls), len(replies))-1]
+        if reply is None:
+            return dict(status='timeout', model='test', text=None)
+        return dict(status='ok', model='test', provider='codex', image_attached=True, text=json.dumps({'sections': reply}))
+    monkeypatch.setattr(live, 'explain_context', provider)
+    monkeypatch.setattr(live, 'reads_images', lambda provider=None: True)
+    context, chart = analysis()
+    if advice:
+        context['trade_advice'] = dict(ADVICE)
+    return live.respond_context(context, '現在該做多還是做空？', enabled=True, chart=chart), calls
+
+
+def test_trade_summary_that_ignores_the_chart_is_retried_once(monkeypatch):
+    answer, calls = plan_answer(monkeypatch, [[PLAIN, READ], [LEAD, READ]])
+    assert len(calls) == 2 and '綜合建議）沒有用到你看圖的判讀' in calls[1]
+    assert '第一段（綜合建議' in calls[0]
+    assert answer['attempts'] == 2 and answer['chart_reading']['summary_uses_chart'] is True
+    first = answer['sections'][0]
+    assert first['title'] == '綜合建議' and first['chart_reading'] is True
+    assert first['chart_refs'][0]['price'] == '4121.00'
+
+
+def test_summary_still_without_chart_is_shown_with_a_plain_note(monkeypatch):
+    answer, calls = plan_answer(monkeypatch, [[PLAIN, READ], [PLAIN, READ]])
+    assert len(calls) == 2 and answer['chart_reading']['summary_uses_chart'] is False
+    assert answer['message'].startswith('綜合建議未使用讀圖')
+    retried, _ = plan_answer(monkeypatch, [[PLAIN, READ], None])
+    assert retried['provider'] == 'codex_market_analysis' and retried['attempts'] == 1
+    assert retried['message'].startswith('綜合建議未使用讀圖')
+
+
+def test_plain_market_questions_are_not_forced_to_lead_with_the_chart(monkeypatch):
+    answer, calls = plan_answer(monkeypatch, [[PLAIN, READ]], advice=False)
+    assert len(calls) == 1 and answer['chart_reading']['summary_uses_chart'] is False
+    assert not answer['message'].startswith('綜合建議未使用讀圖')
+
+
+ROUGH = {'title': '綜合建議', 'text': '偏多，價格在4110附近整理，守住支撐再做多。', 'fact_ids': ['chart', 'f5.levels']}
+
+
+def test_retry_quotes_the_rejected_rough_price_back_to_the_model(monkeypatch):
+    answer, calls = plan_answer(monkeypatch, [[ROUGH, READ], [LEAD, READ]])
+    assert len(calls) == 2 and '上一次這句被退回' in calls[1] and '4110附近' in calls[1]
+    assert '「3868附近」' in calls[0] and answer['chart_reading']['summary_uses_chart'] is True
+
+
+def test_a_worse_retry_keeps_the_first_grounded_answer(monkeypatch):
+    answer, calls = plan_answer(monkeypatch, [[PLAIN, READ], [ROUGH, PLAIN]])
+    assert len(calls) == 2 and answer['attempts'] == 1
+    assert answer['sections'][0]['title'] == '綜合建議' and answer['message'].startswith('綜合建議未使用讀圖')
