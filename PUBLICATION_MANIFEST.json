@@ -154,8 +154,8 @@
       "sha256": "b706d5a58ae2ea737dc3995c4e83b5eba9d673bd1d16a2a1abd8b33bebd4ec33"
     },
     "backend/chart_image.py": {
-      "bytes": 12834,
-      "sha256": "7a101e76b836c3906ef3453fd8666ad4641f0ee9fb4d1803c3a4a8affadd1f6d"
+      "bytes": 13283,
+      "sha256": "74a8870c35f2e4c3477b37217b3ee73e3549778dce32285a29962282207dc326"
     },
     "backend/claude_code.py": {
       "bytes": 10374,

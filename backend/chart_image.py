@@ -205,10 +205,15 @@ def render_png(inputs):
                 draw.rectangle((x(min(starts))-step/2, y(float(region['high'])), x(max(starts))+step/2, y(float(region['low']))),
                                fill=(242, 242, 236), outline=(190, 190, 180))
         every = 12 if interval == '5m' else 4
+        shown_day = None
         for i, bar in enumerate(bars):
             if i % every == 0 or i == len(bars)-1:
                 draw.line((x(i), volume_bottom, x(i), volume_bottom+4), fill=(150, 150, 150))
-                draw.text((x(i)-16, volume_bottom+5), _clock(bar['time']), fill=(90, 90, 90), font=small)
+                stamp = datetime.fromtimestamp(bar['time'], timezone.utc)
+                # The date appears on the first label and wherever the UTC day changes.
+                text = stamp.strftime('%m-%d %H:%M') if shown_day != stamp.date() else stamp.strftime('%H:%M')
+                shown_day = stamp.date()
+                draw.text((x(i)-(34 if len(text) > 5 else 16), volume_bottom+5), text, fill=(90, 90, 90), font=small)
         for n, color in ((20, (230, 140, 30)), (60, (40, 100, 210))):
             points = [(x(i), y(v)) if v is not None and low <= v <= high else None for i, v in enumerate(ma[n])]
             for a, b in zip(points, points[1:]):
@@ -217,6 +222,7 @@ def render_png(inputs):
         volumes = [b['volume'] for b in bars if b['volume'] is not None]
         draw.line((left, volume_top-4, right, volume_top-4), fill=(225, 225, 225))
         draw.text((right+6, volume_top), 'Vol (ticks)', fill=(110, 110, 110), font=small)
+        draw.text((right+6, volume_bottom+5), 'time UTC', fill=(110, 110, 110), font=small)
         if volumes and max(volumes) > 0:
             draw.text((right+6, volume_top+14), 'max %d' % max(volumes), fill=(110, 110, 110), font=small)
             for i, bar in enumerate(bars):
