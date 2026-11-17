@@ -97,7 +97,9 @@ def build_analysis_visuals(snapshot: dict, context: dict, now: float) -> dict:
             continue
         chosen = [b for b in raw if b['time']+span <= cutoff][-90:]
         try:
-            bars = [dict(time=b['time'], **{k: float(Decimal(str(b[k]))) for k in ('open', 'high', 'low', 'close')}) for b in chosen]
+            # Broker tick count rides along when known; unknown volume stays absent, never 0.
+            bars = [dict(time=b['time'], **{k: float(Decimal(str(b[k]))) for k in ('open', 'high', 'low', 'close')},
+                         **({'volume': b['volume']} if type(b.get('volume')) is int and b['volume'] >= 0 else {})) for b in chosen]
             if any(not isfinite(b[k]) or b[k] <= 0 for b in bars for k in ('open', 'high', 'low', 'close')):
                 raise ValueError('unplottable price')
         except (KeyError, TypeError, ValueError, InvalidOperation, OverflowError):

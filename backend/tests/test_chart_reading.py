@@ -27,7 +27,7 @@ def test_chart_inputs_are_closed_bars_only_and_render_deterministically():
     inputs = chart_image.chart_input(chart, context)
     payload = chart_image.bars_payload(inputs)
     assert len(payload['5m']) == 60 and len(payload['1h']) == 20
-    assert payload['5m'][-1] == ['08:55', '4119.00', '4121.00', '4118.00', '4120.00']
+    assert payload['5m'][-1] == ['08:55', '4119.00', '4121.00', '4118.00', '4120.00', 219]
     assert 'SECRET' not in json.dumps(payload) and payload['snapshot_bid'] == '4120.12'
     first, second = chart_image.render_png(inputs), chart_image.render_png(inputs)
     assert first.startswith(b'\x89PNG') and first == second
@@ -163,3 +163,15 @@ def test_saved_and_restored_replies_keep_the_chart_reading_flags(tmp_path):
     restored = AnalysisHistory(tmp_path).reply(saved['analysis_ref'])
     assert saved['chart_reading'] == restored['chart_reading'] == reply['chart_reading']
     assert restored['sections'][0]['chart_refs'][0]['price'] == '4121.00'
+
+
+def test_chart_carries_known_tick_volume_and_draws_without_it():
+    context, chart = analysis()
+    assert chart['frames']['5m']['bars'][-1]['volume'] == 219
+    for frame in chart['frames'].values():
+        for bar in frame['bars']:
+            bar.pop('volume', None)
+    inputs = chart_image.chart_input(chart, context)
+    assert inputs['frames']['5m']['bars'][-1]['volume'] is None
+    assert chart_image.bars_payload(inputs)['5m'][-1][-1] is None
+    assert chart_image.render_png(inputs).startswith(b'\x89PNG')

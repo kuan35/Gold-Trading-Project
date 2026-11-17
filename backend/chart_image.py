@@ -58,7 +58,8 @@ def chart_input(analysis, context=None):
         if (frame.get('quality') or {}).get('status') in ('invalid', 'stale', 'unavailable') or not bars:
             continue
         try:
-            rows = [dict(time=int(b['time']), **{k: _price(b[k]) for k in FIELDS}) for b in bars]
+            rows = [dict(time=int(b['time']), **{k: _price(b[k]) for k in FIELDS},
+                         volume=b['volume'] if type(b.get('volume')) is int and b['volume'] >= 0 else None) for b in bars]
         except (KeyError, TypeError, ValueError, InvalidOperation):
             continue
         lines, regions = [], []
@@ -83,10 +84,10 @@ def chart_input(analysis, context=None):
 
 
 def bars_payload(inputs):
-    """Rows [UTC HH:MM, open, high, low, close] the model may quote verbatim."""
-    payload = dict(columns=['UTC時間', '開', '高', '低', '收'])
+    """Rows [UTC HH:MM, open, high, low, close, tick volume]; only the prices may be quoted."""
+    payload = dict(columns=['UTC時間', '開', '高', '低', '收', '量(tick)'])
     for interval, frame in inputs['frames'].items():
-        payload[interval] = [[_clock(b['time'])] + [b[k] for k in FIELDS] for b in frame['bars']]
+        payload[interval] = [[_clock(b['time'])] + [b[k] for k in FIELDS] + [b['volume']] for b in frame['bars']]
     lines = [dict(interval=i, kind=line['kind'], price=line['price'])
              for i, frame in inputs['frames'].items() for line in frame['lines']]
     if lines:
@@ -155,7 +156,7 @@ def render_png(inputs):
     colors = dict(S=(22, 140, 82), R=(200, 52, 52), Stop=(120, 60, 170), Target=(120, 60, 170),
                   RangeHi=(120, 120, 120), RangeLo=(120, 120, 120))
     draw.text((16, 8), 'XAUUSD BID completed candles, time UTC  |  snapshot ' + str(inputs.get('as_of_utc') or '')[:19].replace('T', ' ') +
-              '  |  orange MA20, blue MA60, green S / red R = program pivots', fill=(30, 30, 30), font=title)
+              '  |  orange MA20, blue MA60, green S / red R = program pivots, bottom bars = tick volume', fill=(30, 30, 30), font=title)
     panels = [('5m', 36, 470), ('1h', 500, 800)]
     for interval, top, bottom in panels:
         frame = inputs['frames'].get(interval)
@@ -179,7 +180,10 @@ def render_png(inputs):
         low, high = min([low]+prices), max([high]+prices)
         pad = (high-low)*0.06 or 0.5
         low, high = low-pad, high+pad
-        plot_top, plot_bottom = top+26, bottom-22
+        # The lower fifth of each panel holds broker tick volume under the candles.
+        volume_bottom = bottom-22
+        volume_top = volume_bottom-int((bottom-top)*0.2)
+        plot_top, plot_bottom = top+26, volume_top-8
 
         def y(price):
             return plot_bottom-(price-low)/(high-low)*(plot_bottom-plot_top)
@@ -203,13 +207,26 @@ def render_png(inputs):
         every = 12 if interval == '5m' else 4
         for i, bar in enumerate(bars):
             if i % every == 0 or i == len(bars)-1:
-                draw.line((x(i), plot_bottom, x(i), plot_bottom+4), fill=(150, 150, 150))
-                draw.text((x(i)-16, plot_bottom+5), _clock(bar['time']), fill=(90, 90, 90), font=small)
+                draw.line((x(i), volume_bottom, x(i), volume_bottom+4), fill=(150, 150, 150))
+                draw.text((x(i)-16, volume_bottom+5), _clock(bar['time']), fill=(90, 90, 90), font=small)
         for n, color in ((20, (230, 140, 30)), (60, (40, 100, 210))):
             points = [(x(i), y(v)) if v is not None and low <= v <= high else None for i, v in enumerate(ma[n])]
             for a, b in zip(points, points[1:]):
                 if a and b:
                     draw.line((a, b), fill=color, width=2)
+        volumes = [b['volume'] for b in bars if b['volume'] is not None]
+        draw.line((left, volume_top-4, right, volume_top-4), fill=(225, 225, 225))
+        draw.text((right+6, volume_top), 'Vol (ticks)', fill=(110, 110, 110), font=small)
+        if volumes and max(volumes) > 0:
+            draw.text((right+6, volume_top+14), 'max %d' % max(volumes), fill=(110, 110, 110), font=small)
+            for i, bar in enumerate(bars):
+                if bar['volume'] is None:
+                    continue
+                height = (volume_bottom-volume_top)*bar['volume']/max(volumes)
+                color = (120, 190, 160) if float(bar['close']) >= float(bar['open']) else (225, 150, 150)
+                draw.rectangle((x(i)-max(1, step*0.3), volume_bottom-height, x(i)+max(1, step*0.3), volume_bottom), fill=color)
+        else:
+            draw.text((left+10, volume_top+6), 'tick volume unavailable in this snapshot', fill=(140, 140, 140), font=small)
         body = max(2, int(step*0.62))
         for i, bar in enumerate(bars):
             o, h, l, c = (float(bar[k]) for k in FIELDS)
@@ -217,22 +234,22 @@ def render_png(inputs):
             draw.line((x(i), y(h), x(i), y(l)), fill=color, width=1)
             y1, y2 = sorted((y(o), y(c)))
             draw.rectangle((x(i)-body/2, y1, x(i)+body/2, max(y2, y1+1)), fill=color)
-        used = []
-        for line in sorted(near, key=lambda r: float(r['price'])):
-            yy = y(float(line['price']))
-            color = colors[line['kind']]
-            for start in range(left, right, 12):
-                draw.line((start, yy, min(start+7, right), yy), fill=color, width=1)
-            ty = yy-7
-            while any(abs(ty-u) < 13 for u in used):
-                ty -= 13
-            used.append(ty)
-            draw.text((right+64, ty), '%s %s' % (line['kind'], line['price']), fill=color, font=small)
+        labels = [dict(line, color=colors[line['kind']]) for line in near]
         if inputs.get('bid') and low <= float(inputs['bid']) <= high:
-            yy = y(float(inputs['bid']))
-            for start in range(left, right, 6):
-                draw.line((start, yy, min(start+2, right), yy), fill=(20, 20, 20))
-            draw.text((right+64, yy+3), 'Bid %s' % inputs['bid'], fill=(20, 20, 20), font=small)
+            labels.append(dict(kind='Bid', price=inputs['bid'], color=(20, 20, 20)))
+        for line in labels:
+            yy = y(float(line['price']))
+            dash, gap = (2, 6) if line['kind'] == 'Bid' else (7, 12)
+            for start in range(left, right, gap):
+                draw.line((start, yy, min(start+dash, right), yy), fill=line['color'], width=1)
+        # Labels keep price order top to bottom and never overlap each other.
+        last = None
+        for line in sorted(labels, key=lambda r: -float(r['price'])):
+            ty = y(float(line['price']))-7
+            if last is not None and ty < last+13:
+                ty = last+13
+            last = ty
+            draw.text((right+64, ty), '%s %s' % (line['kind'], line['price']), fill=line['color'], font=small)
         if far:
             note = 'off chart: ' + ', '.join('%s %s' % (line['kind'], line['price']) for line in far[:4])
             draw.text((left+8, top+22-2), note, fill=(120, 120, 120), font=small)

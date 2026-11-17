@@ -38,8 +38,8 @@
       "sha256": "b5cc9d7632b69b18a4e21f7d35b7031d4e892efcc59e43690180918a28347a27"
     },
     "API_CONTRACT.md": {
-      "bytes": 92478,
-      "sha256": "fbbe74c2fdfeb153460fd400439836a4e38494edb4272a033d2d6e311cf10aae"
+      "bytes": 92698,
+      "sha256": "27badcd5b8b5627ed9bf12a7b7501e81f1fdcfd6d22ec7ac4e675bb4374ad03f"
     },
     "CLAUDE.md": {
       "bytes": 238,
@@ -50,8 +50,8 @@
       "sha256": "89cd7a1982b1bf9419a05a7519423d0d82409eb7c9e2341add813f0a871b1c2f"
     },
     "HANDOFF.md": {
-      "bytes": 83676,
-      "sha256": "244d476fa409748884dba81e19653c705e6bf3fc82a8735ac44679e2d891efba"
+      "bytes": 83976,
+      "sha256": "5162ba94f78c1e868b295b4b3ea0fb01b68b0e68d97c1ed714e12104d6ade40b"
     },
     "LICENSE": {
       "bytes": 1304,
@@ -86,8 +86,8 @@
       "sha256": "aa1cb2c255711c6f49e92c1146a5549c711e2dc3026f646f3d9ddfbfa994b1b3"
     },
     "backend/analysis_visuals.py": {
-      "bytes": 6094,
-      "sha256": "ddd2faaeae54f4b94e12ca3be2ef6e752b352ee8967ea2b1b69a2751d6659a32"
+      "bytes": 6303,
+      "sha256": "f65ddb4d2ee5dafb231cb2df9b1d6ad4d79d9eaee55fc2b2678047677c30b29a"
     },
     "backend/app.py": {
       "bytes": 83022,
@@ -154,8 +154,8 @@
       "sha256": "b706d5a58ae2ea737dc3995c4e83b5eba9d673bd1d16a2a1abd8b33bebd4ec33"
     },
     "backend/chart_image.py": {
-      "bytes": 11428,
-      "sha256": "887ce723bf72a8ed9a27216c546dd11db6a48b6d515082e1d35c02c22f977393"
+      "bytes": 12834,
+      "sha256": "7a101e76b836c3906ef3453fd8666ad4641f0ee9fb4d1803c3a4a8affadd1f6d"
     },
     "backend/claude_code.py": {
       "bytes": 10374,
@@ -234,8 +234,8 @@
       "sha256": "38b023516eb342a1cc1793e5ac8cfbd1c5ca076463fa5163ac64a3d39d54c74d"
     },
     "backend/live_assistant.py": {
-      "bytes": 76572,
-      "sha256": "611e6b01ede359003fc17a6afb0e6b79b2608d85804f1da1c80cbc8d6013de62"
+      "bytes": 76840,
+      "sha256": "8c04dba9bce57d55e084ceff7b476676e280d2de69d5222ce61937b7586bd6b5"
     },
     "backend/live_candidate_profile.py": {
       "bytes": 4782,
@@ -466,8 +466,8 @@
       "sha256": "ad6b039482a5c9e999970ca7db9591b8e334f750bebd0c2629481fa9887a4816"
     },
     "backend/tests/test_chart_reading.py": {
-      "bytes": 8851,
-      "sha256": "0e2fa31d562a971a63ed0e1a999bd4089305c80ec802161317ad83824b07fae2"
+      "bytes": 9390,
+      "sha256": "3c78ba3182fc50fba61e1ab2726307427c9e08b760934b7f514badb987b1b3f4"
     },
     "backend/tests/test_claude_code.py": {
       "bytes": 7308,

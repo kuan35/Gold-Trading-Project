@@ -6,6 +6,7 @@
 - 前端（發布 checkout）：讀圖段落標「AI 看圖判讀」、列「對照K棒：價位＝週期 UTC 時間 欄位」、可開「看 AI 讀的圖」；摘要模式也保留讀圖段落。
 - 依賴與文件：`requirements.txt` 加 `pillow==13.0.0`（兩份 .venv 已裝），`THIRD_PARTY_NOTICES.md`、三份 AGENTS.md（11/17 使用者決定）、API_CONTRACT 11/17 段。
 - 驗證：產品後端 1165 passed、1 skipped；發布後端 1166 passed；之後再修三處（存檔保留 chart_reading、intervals 固定順序、數字被拒時記下原文片段），相關 72 項重跑通過。前端 262 passed，build 與 build:pages 成功。243 個受保護檔 SHA-256 不變。實測（真實 DEMO 行情、本機後端）：Codex 30 秒、Claude Sonnet 44 秒都產生「AI 看圖判讀」段落，引用價位皆對得到 K 棒（例：5分K UTC 15:20 開 3857.90／高 3869.40／收 3869.31）；Claude 另一次讀圖段落因寫了 K 棒以外的數字被退回程式說明。
+- 2026-11-17 晚間追加（使用者要求「K 線圖要有量能、不能只有 K 棒」）：給模型的快照圖每格下方加券商 tick 量能柱，`chart_bars` 每列加 tick 量（模型只能說放量／縮量，不得寫量的數字）；右側價位標籤依價位排序不再重疊。
 - 待辦：使用者實際提問後確認讀圖段落品質；如模型常寫不在 K 棒上的價位，再調整提示。
 - branch／commit：發布 checkout `main` 本機提交，未推送。
 

@@ -81,14 +81,14 @@ LIVE_SYSTEM+='''\nhistory.query_shape與history.shape是固定格式的進場前
 # 2026-11-17 user decision: the model also reads a candle chart of the same
 # snapshot plus the raw bars, and may state a price only when it is one bar's
 # exact open/high/low/close. Indicator values still travel as tokens.
-CHART_FACT_TEXT='附圖與chart_bars是同一快照的已收K棒（五分K最近{{chart_5m_count}}根、一小時K最近{{chart_1h_count}}根，時間為UTC），圖上標出均線、程式支撐壓力候選與固定事件區間；可依圖自行判讀K棒形態、高低點、斜率線（趨勢線）與前高前低。'
+CHART_FACT_TEXT='附圖與chart_bars是同一快照的已收K棒（五分K最近{{chart_5m_count}}根、一小時K最近{{chart_1h_count}}根，時間為UTC），圖上標出均線、程式支撐壓力候選、固定事件區間與下方券商tick量能；可依圖自行判讀K棒形態、量能配合、高低點、斜率線（趨勢線）與前高前低。'
 CHART_INSTRUCTION_COMMON='''
 這次你要自己看盤，不只是轉述程式結論。回答盤面、方向、點位、進出場或風險問題時，至少一段要寫你自己的讀圖判讀，該段fact_ids必須包含chart：看K棒形態（長上下影線、吞噬、連續陽線或陰線、十字星）、高低點是否墊高或降低、價格靠近哪個前高前低、是否假突破後收回、斜率線（趨勢線）方向，再說這些對方向或進出場的意義。看圖得到的支撐壓力是你的判讀，要和程式轉折參考分開講，一致或不一致都要說；看不清楚或資料不足就直說。
-讀圖段落可以直接寫價位，但只能原樣抄chart_bars裡某一根K棒的開、高、低、收數字（含兩位小數），同一句說明是哪一根，例如「5分K UTC 13:30那根最高3905.93」；時間只寫UTC HH:MM。不得寫其他自己算的數字：平均、差距、中間價、目標價、根數都不行；指標與均價數值仍只能用facts的{{token}}。這段說明取代前面「不用讀圖片」與「禁止自行寫任何價格」的限制，但只限讀圖段落。'''
+讀圖段落可以直接寫價位，但只能原樣抄chart_bars裡某一根K棒的開、高、低、收數字（含兩位小數），同一句說明是哪一根，例如「5分K UTC 13:30那根最高3905.93」；時間只寫UTC HH:MM。不得寫其他自己算的數字：平均、差距、中間價、目標價、根數都不行；指標與均價數值仍只能用facts的{{token}}。量能只說相對大小（放量、縮量、突破時有沒有量），不要寫tick數字；量比用volume事實的token。這段說明取代前面「不用讀圖片」與「禁止自行寫任何價格」的限制，但只限讀圖段落。'''
 CHART_INSTRUCTION_IMAGE='''
-本次附上同一快照的K線圖：上方五分K、下方一小時K，綠色陽線、紅色陰線，橘線為最近20根均價、藍線為最近60根均價，綠虛線S為程式支撐候選、紅虛線R為程式壓力候選，灰虛線RangeHi／RangeLo與灰底框為固定事件區間，紫線Stop／Target為程式停損停利參考，黑點線Bid為快照當時可賣出價。chart_bars是同一張圖的原始數據（每列為UTC時間、開、高、低、收）。'''+CHART_INSTRUCTION_COMMON
+本次附上同一快照的K線圖：上方五分K、下方一小時K，綠色陽線、紅色陰線，橘線為最近20根均價、藍線為最近60根均價，綠虛線S為程式支撐候選、紅虛線R為程式壓力候選，灰虛線RangeHi／RangeLo與灰底框為固定事件區間，紫線Stop／Target為程式停損停利參考，黑點線Bid為快照當時可賣出價，每格下方柱狀是券商tick量能（報價活躍度，不是成交手數）。chart_bars是同一張圖的原始數據（每列為UTC時間、開、高、低、收、tick量）。'''+CHART_INSTRUCTION_COMMON
 CHART_INSTRUCTION_BARS='''
-本次沒有圖片，只附chart_bars原始K棒數據（每列為UTC時間、開、高、低、收；五分K與一小時K），program_lines是程式支撐（S）壓力（R）與停損停利線。請依這些數據自己想像圖形判讀。'''+CHART_INSTRUCTION_COMMON
+本次沒有圖片，只附chart_bars原始K棒數據（每列為UTC時間、開、高、低、收、tick量；五分K與一小時K），program_lines是程式支撐（S）壓力（R）與停損停利線。請依這些數據自己想像圖形判讀。'''+CHART_INSTRUCTION_COMMON
 CHART_RETRY_HINT='\n讀圖段落的價位只能原樣抄chart_bars某一根K棒的開高低收（兩位小數），時間寫UTC HH:MM，該段fact_ids要含chart；其他段落的數字一律用{{token}}。'
 
 
