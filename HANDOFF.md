@@ -1,3 +1,14 @@
+## 2026-11-17 — 模型自己看 K 線圖、歷史案例進出場對準成交價（Claude Code）
+
+- 使用者問「agent 是不是只把程式計算換句話說、沒有自己讀盤面」，要求把即時盤面與支撐壓力的 K 線圖給 AI 讀；選「K 線圖＋原始 K 棒數據」、「AI 自提價位可以，但必須對得到 K 棒」。另回報歷史案例做多獲利卻看起來像虧損。
+- 後端：新增 `backend/chart_image.py`（Pillow 繪同一分析快照 5 分 60 根＋1 小時 20 根、MA20／MA60、程式支撐壓力、固定事件區間、停損停利與快照 Bid；決定性 PNG，不含帳戶資料）。`claude_code.complete(image=)` 以 stream-json 圖片區塊送圖、`codex_local.complete(image=)` 以 `exec -i` 附圖，工具仍全關（兩者 11/17 實測可讀圖）；Groq 只收原始 K 棒文字。`live_assistant.respond_context(chart=)` 新增 `chart` 事實、`chart_bars`、讀圖指示；只有引用 `chart` 的段落可寫某根 K 棒開高低收原值與 UTC 時間，其他數字照舊必須是 token。回應新增 `chart_reading` 與段落 `chart_refs`。`app.py` 三個對話入口傳入快照圖，新增 `GET /api/assistant/snapshots/{id}/chart.png` 重繪模型讀到的同一張圖。
+- 歷史進出場：`execution_overlay.py` 標記改填原單進場／平倉價，箭頭依做多／做空（`atPriceBottom`／`atPriceTop`），附 `price_inside_bar`。前端 `pinExecutionMarkers` 對舊快照也用原單結果補價，價格軸標出進場／出場價，畫進出場虛線（綠獲利、紅虧損）。
+- 前端（發布 checkout）：讀圖段落標「AI 看圖判讀」、列「對照K棒：價位＝週期 UTC 時間 欄位」、可開「看 AI 讀的圖」；摘要模式也保留讀圖段落。
+- 依賴與文件：`requirements.txt` 加 `pillow==13.0.0`（兩份 .venv 已裝），`THIRD_PARTY_NOTICES.md`、三份 AGENTS.md（11/17 使用者決定）、API_CONTRACT 11/17 段。
+- 驗證：產品後端 1165 passed、1 skipped；發布後端 1166 passed；之後再修三處（存檔保留 chart_reading、intervals 固定順序、數字被拒時記下原文片段），相關 72 項重跑通過。前端 262 passed，build 與 build:pages 成功。243 個受保護檔 SHA-256 不變。實測（真實 DEMO 行情、本機後端）：Codex 30 秒、Claude Sonnet 44 秒都產生「AI 看圖判讀」段落，引用價位皆對得到 K 棒（例：5分K UTC 15:20 開 3857.90／高 3869.40／收 3869.31）；Claude 另一次讀圖段落因寫了 K 棒以外的數字被退回程式說明。
+- 待辦：使用者實際提問後確認讀圖段落品質；如模型常寫不在 K 棒上的價位，再調整提示。
+- branch／commit：發布 checkout `main` 本機提交，未推送。
+
 ## 2026-11-13 — RQ3 實驗工具：同步下 DEMO、實驗紀錄、回測報表、實驗規程（Claude Code）
 
 - 使用者以 experiment-design 技能規劃 RQ3（人機協作 DEMO／LIVE 一週 vs 純規則、Buy and Hold、均線交叉、通道突破），要求「都做」。

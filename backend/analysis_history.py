@@ -13,7 +13,7 @@ REPLY_FIELDS.add('trade_advice')
 # Short status codes only: why a model answer was rejected or left history unlinked.
 REPLY_FIELDS.update({'grounding_failure_code','summary_evidence_state','summary_evidence_missing'})
 # 2026-11-12: number of model calls (1, or 2 after one corrective retry) for stability metrics.
-REPLY_FIELDS.update({'attempts','section_rejections','web_research_status','web_sources'})
+REPLY_FIELDS.update({'attempts','section_rejections','web_research_status','web_sources','chart_reading'})
 def clean(value):
     if isinstance(value,dict):return {k:clean(v) for k,v in value.items() if k not in FORBIDDEN}
     if isinstance(value,list):return [clean(v) for v in value]

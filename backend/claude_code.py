@@ -1,4 +1,4 @@
-"""Text-only official CLI adapter. Never reads tokens or exposes agent tools."""
+"""Official CLI adapter: text plus an optional chart PNG. Never reads tokens or exposes agent tools."""
 import json
 import os
 from pathlib import Path
@@ -140,7 +140,24 @@ def json_object_text(text):
     return text[start:end]
 
 
-def complete(system,prompt,*,json_output=False,model=None,effort=None,web=False):
+def image_message(prompt,image):
+    """One stream-json user turn carrying the prompt and a PNG chart."""
+    import base64
+    return json.dumps(dict(type='user',message=dict(role='user',content=[dict(type='text',text=prompt),
+        dict(type='image',source=dict(type='base64',media_type='image/png',data=base64.b64encode(image).decode('ascii')))])))+'\n'
+
+
+def stream_result(stdout):
+    """The final result row of a stream-json run, or None."""
+    found=None
+    for line in stdout.splitlines():
+        try:row=json.loads(line)
+        except ValueError:continue
+        if isinstance(row,dict) and row.get('type')=='result':found=row
+    return found
+
+
+def complete(system,prompt,*,json_output=False,model=None,effort=None,web=False,image=None):
     model=(model or os.getenv('GOLD_CLAUDE_MODEL','sonnet')).strip()
     effort=(effort or os.getenv('GOLD_CLAUDE_EFFORT','medium')).strip()
     result=dict(status='provider_error',text=None,model=model,requested_effort=effort,provider='claude_code')
@@ -149,21 +166,28 @@ def complete(system,prompt,*,json_output=False,model=None,effort=None,web=False)
     try:timeout=float(os.getenv('GOLD_CLAUDE_TIMEOUT_SECONDS','120'))
     except ValueError:return dict(result,status='invalid_configuration')
     if not 1<=timeout<=150 or len(prompt)>180_000 or len(system)>30_000:return dict(result,status='invalid_configuration')
+    if image is not None and (not isinstance(image,bytes) or not image.startswith(b'\x89PNG') or len(image)>1_500_000):return dict(result,status='invalid_image')
     cmd=command()
     if not cmd:return dict(result,status='cli_not_installed')
     if not acquire_slot(SLOT):return dict(result,status='busy')
     try:
         with tempfile.TemporaryDirectory(prefix='gold-desk-claude-') as cwd:
-            argv=cmd+safe_flags(web=web)+['-p','--output-format','json','--no-session-persistence',
+            # A chart travels as an image block in one stream-json turn; tools stay off.
+            formats=['--input-format','stream-json','--output-format','stream-json','--verbose'] if image is not None else ['--output-format','json']
+            argv=cmd+safe_flags(web=web)+['-p',*formats,'--no-session-persistence',
                 '--max-turns','12' if web else '1','--model',model,'--effort',effort,'--system-prompt',system+('\n只回覆 JSON 物件，不要 Markdown。' if json_output else '')]
             process=subprocess.Popen(argv,**process_options(cwd))
-            try:stdout,stderr=process.communicate(input=prompt,timeout=timeout)
+            try:stdout,stderr=process.communicate(input=image_message(prompt,image) if image is not None else prompt,timeout=timeout)
             except subprocess.TimeoutExpired:
                 terminate(process)
                 return dict(result,status='timeout')
-        if len(stdout)>1_000_000 or len(stderr)>1_000_000:return dict(result,status='invalid_response')
-        try:body=json.loads(stdout)
-        except ValueError:return dict(result,status=failure_status(stdout+'\n'+stderr) if process.returncode else 'invalid_response')
+        if len(stdout)>3_000_000 or len(stderr)>1_000_000:return dict(result,status='invalid_response')
+        if image is not None:
+            body=stream_result(stdout)
+            if body is None:return dict(result,status=failure_status(stdout+'\n'+stderr) if process.returncode else 'invalid_response')
+        else:
+            try:body=json.loads(stdout)
+            except ValueError:return dict(result,status=failure_status(stdout+'\n'+stderr) if process.returncode else 'invalid_response')
         if not isinstance(body,dict):return dict(result,status='invalid_response')
         if body.get('subtype') in ('error_max_turns','error_max_budget_usd','error_max_structured_output_retries'):
             return dict(result,status='truncated')
@@ -175,6 +199,6 @@ def complete(system,prompt,*,json_output=False,model=None,effort=None,web=False)
         if json_output:
             try:text=json_object_text(text)
             except ValueError:return dict(result,status='invalid_response')
-        return dict(result,status='ok',text=text.strip())
+        return dict(result,status='ok',text=text.strip(),image_attached=image is not None)
     except OSError:return dict(result,status='cli_unavailable')
     finally:SLOT.release()

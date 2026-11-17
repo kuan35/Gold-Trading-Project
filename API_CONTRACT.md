@@ -1,5 +1,13 @@
 # Frontend API contract v1
 
+## 2026-11-17 模型看 K 線圖與歷史進出場標記（本機）
+
+- `POST /api/assistant/live-chat`、`/api/live/assistant/chat`、`/api/assistant/draft-chat`、計畫 `.../discuss` 在使用者啟用模型時，另送同一分析快照的原始 K 棒（`chart_bars`：5m 最近 60 根、1h 最近 20 根，每列 `[UTC HH:MM, 開, 高, 低, 收]`，附程式支撐壓力線與快照 Bid）。Claude Code／Codex 另收同一份 PNG（Claude 用 stream-json 圖片區塊，Codex 用 `exec -i`；兩者工具仍全關）；Groq 只收文字。
+- 模型段落 `fact_ids` 含 `chart` 時，可寫該快照某根 K 棒開高低收原值（兩位小數）與 UTC 時間；其他數字照舊必須是 token，否則整段退回程式說明。
+- 回應新增 `chart_reading: {status: IMAGE_AND_BARS|BARS_ONLY|NOT_USED_BY_MODEL, intervals, image}`；讀圖段落帶 `chart_reading: true` 與 `chart_refs: [{price, bars:[{interval, time_utc, field}]}]`。沒有快照圖時不出現這些欄位。
+- `GET /api/assistant/snapshots/{snapshot_id}/chart.png`：本機限定，依保存快照重新繪出模型讀到的同一張圖（決定性輸出），`Cache-Control: no-store`；快照過期回 409、無 5m 已收棒回 404。
+- 歷史案例 `execution.markers` 的 `price` 改填原單進場／平倉價，`position` 為 `atPriceBottom`／`atPriceTop`（做多進場↑出場↓、做空進場↓出場↑），新增 `price_inside_bar`（價格是否落在該參考棒高低之間）。缺價格時維持 `belowBar`／`aboveBar`。前端以原單結果補舊快照缺的價格，並畫進出場連線（綠獲利、紅虧損）。
+
 ## 2026-11-10 cTrader LIVE 獨立工作區
 
 本機 8766 介面可明選 DEMO／LIVE。LIVE 使用獨立的 cTrader 程序、`.env.ctrader.live`、草稿記憶體與 `private/broker_live_orders.sqlite3`；不使用 DEMO 訂單 key 或 journal。所有 LIVE API 只接受 loopback Host 與允許的本機 Origin，GET 回應 `Cache-Control: no-store`；帳戶只回末四碼與本機雜湊識別，不回完整帳號或 token。

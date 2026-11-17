@@ -9,6 +9,8 @@
 - Codex and Claude Code are separately installed official tools, subject to their
   own terms and account limits. They are not included in Gold Desk's MIT grant.
 - cTrader Open API/SDK and broker data remain subject to their respective terms.
+- Pillow (MIT-CMU / HPND license) draws the local candle chart image that the
+  official Claude/Codex CLIs read; it is installed from requirements.txt.
 
 The package lock lists exact JavaScript dependencies. Re-distributors should
 retain and review the licenses shipped with the dependency versions they build.

@@ -1,5 +1,6 @@
 from __future__ import annotations
 import json
+import re
 import sqlite3
 import asyncio
 from datetime import datetime, timezone
@@ -7,7 +8,7 @@ from contextlib import asynccontextmanager
 from decimal import Decimal
 from typing import Literal,Annotated
 from fastapi import FastAPI, Request, Query, HTTPException
-from fastapi.responses import JSONResponse, StreamingResponse,FileResponse
+from fastapi.responses import JSONResponse, StreamingResponse,FileResponse,Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ConfigDict
 from .engine import Engine, DomainError, amount
@@ -100,6 +101,11 @@ def _save_analysis_reply(reply,bundle=None):
     try:return analysis_history.save(reply,bundle)
     except (OSError,ValueError,TypeError,KeyError,DomainError):
         return dict(reply,analysis_history_error='完整分析未能存入本機，切換後可能只能回看文字；請確認本機儲存空間。')
+
+def _analysis_chart(bundle):
+    """The saved snapshot's own chart frames; the model never sees fresher bars."""
+    charts=(bundle or {}).get('charts') or {}
+    return charts.get('analysis') if isinstance(charts.get('analysis'),dict) else None
 
 def _read_analysis_snapshot(snapshot_id):
     try:return analysis_snapshots.get(snapshot_id)
@@ -1274,7 +1280,7 @@ def _answer_market_chat(snapshot,body):
     # De-identified open positions of this same environment (no account ids).
     if bundle['context'].get('status')=='CURRENT':bundle['context']['facts'].extend(position_facts(snapshot,now=now))
     saved=analysis_snapshots.put(bundle)
-    reply=respond_context(saved['context'],body.message,enabled=body.llm_enabled,previous_questions=body.previous_questions,conversation_id=body.conversation_id,conversation=[row.model_dump() for row in body.conversation],**_model_options(body))
+    reply=respond_context(saved['context'],body.message,enabled=body.llm_enabled,previous_questions=body.previous_questions,conversation_id=body.conversation_id,conversation=[row.model_dump() for row in body.conversation],chart=_analysis_chart(saved),**_model_options(body))
     return JSONResponse(content=_save_analysis_reply(reply,saved),
         headers={'Cache-Control':'no-store'})
 
@@ -1344,7 +1350,7 @@ def draft_chat(request:Request,body:DraftChatInput):
     if not _local_broker_access(request):return JSONResponse(status_code=403,content={'detail':'草稿盤面對話僅供本機使用'})
     bundle=analysis_snapshots.for_draft(body.draft_id)
     reply=respond_context(bundle['context'],body.message,enabled=body.llm_enabled,
-        previous_questions=body.previous_questions,frozen=True,conversation_id=body.conversation_id,conversation=[row.model_dump() for row in body.conversation],**_model_options(body))
+        previous_questions=body.previous_questions,frozen=True,conversation_id=body.conversation_id,conversation=[row.model_dump() for row in body.conversation],chart=_analysis_chart(bundle),**_model_options(body))
     return JSONResponse(content=_save_analysis_reply(reply,bundle),headers={'Cache-Control':'no-store'})
 
 
@@ -1367,8 +1373,20 @@ def _discuss_saved_plan(plan,body:PlanDiscussInput):
     bundle=plan.get('snapshot_bundle') or {}
     if not bundle.get('context'):raise HTTPException(409,'這筆舊計畫沒有可解讀的固定盤面。')
     memory=[dict(thread_id=plan['id'],question=mask_context_text(plan.get('note','')),answer=mask_context_text('本人復盤：'+plan.get('review_note','')+'；心得：'+plan.get('lesson','')))]
-    reply=respond_context(bundle['context'],body.message,enabled=body.llm_enabled,frozen=True,conversation_id=plan['id'],conversation=memory,**_model_options(body))
+    reply=respond_context(bundle['context'],body.message,enabled=body.llm_enabled,frozen=True,conversation_id=plan['id'],conversation=memory,chart=_analysis_chart(bundle),**_model_options(body))
     return JSONResponse(content=_save_analysis_reply(reply,bundle),headers={'Cache-Control':'no-store'})
+
+@app.get('/api/assistant/snapshots/{snapshot_id}/chart.png')
+def analysis_chart_image(request:Request,snapshot_id:str):
+    """Re-render the exact chart a model read for this snapshot (deterministic, local only)."""
+    if not _local_broker_access(request):return JSONResponse(status_code=403,content={'detail':'分析圖僅供本機查看'})
+    if not re.fullmatch(r'[0-9a-f]{64}',snapshot_id):raise HTTPException(404,'找不到這張分析圖')
+    from .chart_image import chart_input,render_png
+    bundle=_read_analysis_snapshot(snapshot_id)
+    inputs=chart_input(_analysis_chart(bundle),bundle.get('context'))
+    if not inputs:raise HTTPException(404,'這個快照沒有可畫的已收K棒')
+    return Response(content=render_png(inputs),media_type='image/png',headers={'Cache-Control':'no-store'})
+
 
 @app.get('/api/assistant/analyses/{analysis_ref}')
 def archived_analysis(request:Request,analysis_ref:str):

@@ -4,7 +4,7 @@ from decimal import Decimal,InvalidOperation
 import json,unicodedata
 import re
 from copy import deepcopy
-from .assistant import explain_context,scrub,status_text
+from .assistant import explain_context,scrub,status_text,reads_images
 from .technical import analyze_native
 from .case_context import build_case_context
 from .dialogue_memory import dialogue_history,mask_context_text
@@ -77,6 +77,30 @@ DRAFT_REVIEW_INSTRUCTION = '''
 '''
 
 LIVE_SYSTEM+='''\nhistory.query_shape與history.shape是固定格式的進場前形態描述；history.shape_comparison只比較三段方向，沒有新增相似通過條件。讀取事件、末半小時、雙週期三段與同編號history.case的定量差距，再把history.trade的原單進出與結果當事後參照，不以盈虧改寫形態。引用history.trade時同時引用同編號history.case或history.shape。沒有完整歷史棒就說形態資料不足，不能靠原單獲利推定當年盤面看多。綜合判斷需要交代當前支持、歷史支持與反證；歷史偏正與當前偏空可同時成立。'''
+
+# 2026-11-17 user decision: the model also reads a candle chart of the same
+# snapshot plus the raw bars, and may state a price only when it is one bar's
+# exact open/high/low/close. Indicator values still travel as tokens.
+CHART_FACT_TEXT='附圖與chart_bars是同一快照的已收K棒（五分K最近{{chart_5m_count}}根、一小時K最近{{chart_1h_count}}根，時間為UTC），圖上標出均線、程式支撐壓力候選與固定事件區間；可依圖自行判讀K棒形態、高低點、斜率線（趨勢線）與前高前低。'
+CHART_INSTRUCTION_COMMON='''
+這次你要自己看盤，不只是轉述程式結論。回答盤面、方向、點位、進出場或風險問題時，至少一段要寫你自己的讀圖判讀，該段fact_ids必須包含chart：看K棒形態（長上下影線、吞噬、連續陽線或陰線、十字星）、高低點是否墊高或降低、價格靠近哪個前高前低、是否假突破後收回、斜率線（趨勢線）方向，再說這些對方向或進出場的意義。看圖得到的支撐壓力是你的判讀，要和程式轉折參考分開講，一致或不一致都要說；看不清楚或資料不足就直說。
+讀圖段落可以直接寫價位，但只能原樣抄chart_bars裡某一根K棒的開、高、低、收數字（含兩位小數），同一句說明是哪一根，例如「5分K UTC 13:30那根最高3905.93」；時間只寫UTC HH:MM。不得寫其他自己算的數字：平均、差距、中間價、目標價、根數都不行；指標與均價數值仍只能用facts的{{token}}。這段說明取代前面「不用讀圖片」與「禁止自行寫任何價格」的限制，但只限讀圖段落。'''
+CHART_INSTRUCTION_IMAGE='''
+本次附上同一快照的K線圖：上方五分K、下方一小時K，綠色陽線、紅色陰線，橘線為最近20根均價、藍線為最近60根均價，綠虛線S為程式支撐候選、紅虛線R為程式壓力候選，灰虛線RangeHi／RangeLo與灰底框為固定事件區間，紫線Stop／Target為程式停損停利參考，黑點線Bid為快照當時可賣出價。chart_bars是同一張圖的原始數據（每列為UTC時間、開、高、低、收）。'''+CHART_INSTRUCTION_COMMON
+CHART_INSTRUCTION_BARS='''
+本次沒有圖片，只附chart_bars原始K棒數據（每列為UTC時間、開、高、低、收；五分K與一小時K），program_lines是程式支撐（S）壓力（R）與停損停利線。請依這些數據自己想像圖形判讀。'''+CHART_INSTRUCTION_COMMON
+CHART_RETRY_HINT='\n讀圖段落的價位只能原樣抄chart_bars某一根K棒的開高低收（兩位小數），時間寫UTC HH:MM，該段fact_ids要含chart；其他段落的數字一律用{{token}}。'
+
+
+def attach_chart_refs(sections,source_map,numbers):
+    # List the bar each quoted chart price came from, for the trader to check.
+    from .chart_image import chart_refs
+    found={}
+    for section in sections:
+        raw=source_map.get(id(section))
+        if section.get('source')=='model' and raw is not None and 'chart' in (raw.get('fact_ids') or []):
+            found[id(section)]=chart_refs(str(raw.get('text','')),numbers)
+    return found
 
 def utc(t):return datetime.fromtimestamp(t,timezone.utc).isoformat()
 def money(v):return f'{Decimal(str(v)):.2f}'
@@ -217,7 +241,7 @@ def tidy_text(text):
     return re.sub(r'([，；、])[，；、]+',r'\1',text)
 
 
-def render_sections(raw,facts,*,allowed_numbers=()):
+def render_sections(raw,facts,*,allowed_numbers=(),chart_numbers=()):
     by_id={f['id']:f for f in facts}
     if not isinstance(raw,list) or not 1<=len(raw)<=8:raise ValueError('invalid sections')
     result=[]
@@ -251,10 +275,15 @@ def render_sections(raw,facts,*,allowed_numbers=()):
         for name in named_averages:plain=plain.replace(name,'均價')
         # The trader's own levels from this question are user input, not
         # market data the writer invented; every other number needs a token.
-        for number in allowed_numbers:
+        for number in tuple(allowed_numbers)+(tuple(chart_numbers) if 'chart' in ids else ()):
             plain=re.sub(r'(?<![\d.])'+re.escape(number)+(r'(?:\.0+)?' if '.' not in number else '')+r'(?!\d|\.\d)',' ',plain)
         without_names=re.sub(r'MA\s*(?:20|60)(?!\d)|RSI\s*14(?!\d)|ATR\s*14(?!\d)|MACD\s*12\s*[/／]\s*26\s*[/／]\s*9(?!\d)|(?<!\d)(?:5|15|1)\s*(?:分鐘|分K|分|小時)|前20根均量','',plain,flags=re.I)
-        if re.search(r'[\d０-９]|[零〇一二三四五六七八九十兩壹貳參肆伍陸柒捌玖拾]+[百千萬億佰仟]|[零〇一二三四五六七八九十兩]{2,}(?:美元|美金|元|點|成|倍|手|附近|左右|上下|[。，；、])|(?:價格|收盤|報價|支撐|壓力|RSI|MACD|ATR)(?:線|柱)?(?:為|是|約|在)?[零〇一二三四五六七八九十兩]+(?=美元|美金|元|點|附近|上下|左右|[。，；、]|$)',without_names):raise ValueError('invented number')
+        invented=re.search(r'[\d０-９]|[零〇一二三四五六七八九十兩壹貳參肆伍陸柒捌玖拾]+[百千萬億佰仟]|[零〇一二三四五六七八九十兩]{2,}(?:美元|美金|元|點|成|倍|手|附近|左右|上下|[。，；、])|(?:價格|收盤|報價|支撐|壓力|RSI|MACD|ATR)(?:線|柱)?(?:為|是|約|在)?[零〇一二三四五六七八九十兩]+(?=美元|美金|元|點|附近|上下|左右|[。，；、]|$)',without_names)
+        if invented:
+            error=ValueError('invented number')
+            # Diagnostic only: the offending words, so a rejected chart price can be traced.
+            error.detail=without_names[max(0,invented.start()-8):invented.end()+10]
+            raise error
         if re.search(r'波(?:幅|動)(?:相對|比較|較)(?:大|小|平緩|劇烈)',plain):raise ValueError('missing volatility baseline')
         periods={i.split('.')[0] for i in ids if i.split('.')[0] in ('f5','f15','f1')}
         interval={'f5':'5m','f15':'15m','f1':'1h'}.get(next(iter(periods))) if len(periods)==1 else None
@@ -387,7 +416,7 @@ def _check_model_topics(section,by_id):
         ids.append(found[0]);evidence+=' '+described(found[0])
 
 
-def render_model_sections(raw,facts,*,source_map=None,rejections=None,allowed_numbers=()):
+def render_model_sections(raw,facts,*,source_map=None,rejections=None,allowed_numbers=(),chart_numbers=()):
     """Keep grounded model paragraphs; repair valid-ID paragraphs locally.
 
     No extra provider request. If all paragraphs are rejected, caller returns
@@ -398,7 +427,7 @@ def render_model_sections(raw,facts,*,source_map=None,rejections=None,allowed_nu
     for section in raw:
         try:
             _check_model_topics(section,by_id)
-            rendered=render_sections([section],facts,allowed_numbers=allowed_numbers)[0];rendered['source']='model';valid+=1
+            rendered=render_sections([section],facts,allowed_numbers=allowed_numbers,chart_numbers=chart_numbers)[0];rendered['source']='model';valid+=1
             if source_map is not None:source_map[id(rendered)]=section
         except (ValueError,TypeError) as exc:
             repaired=True
@@ -644,7 +673,7 @@ def respond_live(snapshot,question,*,enabled=False,now=None,previous_questions=N
     return respond_context(context,question,enabled=enabled,previous_questions=previous_questions)
 
 
-def respond_context(context,question,*,enabled=False,previous_questions=None,frozen=False,model=None,effort=None,conversation=None,conversation_id=None,provider=None):
+def respond_context(context,question,*,enabled=False,previous_questions=None,frozen=False,model=None,effort=None,conversation=None,conversation_id=None,provider=None,chart=None):
     if frozen:
         context=deepcopy(context)
         def historical(text):
@@ -687,6 +716,19 @@ def respond_context(context,question,*,enabled=False,previous_questions=None,fro
             # WAIT is not an instruction for the agent's qualitative plan.
             selected_facts=[f for f in advice_facts if f['id']!='advice.decision']+selected_facts
             base['evidence']=context['facts']+advice_facts
+        chart_state=None;chart_png=None;numbers={}
+        if chart is not None:
+            from .chart_image import chart_input,bars_payload,chart_numbers,render_png
+            inputs=chart_input(chart,context)
+            if inputs:
+                chart_fact=dict(id='chart',text=CHART_FACT_TEXT,values=dict(chart_5m_count=str(len(inputs['frames']['5m']['bars'])),
+                    chart_1h_count=str(len(inputs['frames']['1h']['bars'])) if '1h' in inputs['frames'] else '0'))
+                selected_facts.append(chart_fact);base['evidence']=list(base['evidence'])+[chart_fact]
+                payload['chart_bars']=bars_payload(inputs);numbers=chart_numbers(inputs)
+                if reads_images(provider):
+                    try:chart_png=render_png(inputs)
+                    except (OSError,ValueError,ImportError):chart_png=None
+                chart_state='IMAGE_AND_BARS' if chart_png else 'BARS_ONLY'
         payload['facts']=writer_facts(selected_facts)
         contract=summary_contract(selected_facts)
         if contract is not None:
@@ -708,9 +750,10 @@ def respond_context(context,question,*,enabled=False,previous_questions=None,fro
             memory_instruction+=DRAFT_REVIEW_INSTRUCTION
         if contract is not None:
             memory_instruction+='\n第一段必須簡短、約三句、只引用三至五項必要fact（每段上限八項），同時呈現當時盤面與同匹配池歷史支持／反證，不能只把歷史另放第二段：引用summary_contract的market_fact_ids之一及其判讀token、history.aggregate的一組pool_token_pairs（整體數字及有效分母）、一個shape_fact_ids及其事件／末段／三段差異token，並用支持、反證、衝突或差異說明與本筆計畫的關係。第一段的fact_ids須包含這些實際用到的事實；數字／判讀仍只寫原token。例：當時{{f5_live_reading_state}}；同池{{pool_price_count}}筆有效原單平均價格報酬{{pool_mean_return}}%是歷史參照，但案例事件{{hist1_event_state}}仍須核對當時條件。例子僅示範結構，缺少該token就用此次可用token，不猜資料；不能把歷史比例稱為本次勝率。不要只列數據，明說它支持還是反駁你的條件式計畫。每段fact_ids最多八項，不要一次引用五個案例。不要另寫任何獲利機率或保證的句子，歷史獲利比例只說是歷史描述；沒有該token就略過，不能發明占位符。'
+        if chart_state:memory_instruction+=CHART_INSTRUCTION_IMAGE if chart_png else CHART_INSTRUCTION_BARS
         feedback=''
         for attempt in (1,2):
-            response=explain_context({},scrub(question),catalog=payload,system_prompt=LIVE_SYSTEM+memory_instruction+feedback,request_opt_in=enabled,**options)
+            response=explain_context({},scrub(question),catalog=payload,system_prompt=LIVE_SYSTEM+memory_instruction+feedback,request_opt_in=enabled,**options,**({'image_png':chart_png} if chart_png else {}))
             base.update(model=response.get('model'),requested_effort=response.get('requested_effort',effort),llm_status=response['status'],attempts=attempt)
             base.pop('grounding_failure_code',None);base.pop('section_rejections',None)
             if response['status']=='ok':
@@ -720,8 +763,18 @@ def respond_context(context,question,*,enabled=False,previous_questions=None,fro
                         from .macro_grounding import validate_macro_claims
                         validate_macro_claims(raw_sections)
                     source_map={};dropped=[];base['section_rejections']=dropped
-                    sections,repaired=render_model_sections(raw_sections,selected_facts,source_map=source_map,rejections=dropped,allowed_numbers=question_numbers(question))
+                    sections,repaired=render_model_sections(raw_sections,selected_facts,source_map=source_map,rejections=dropped,allowed_numbers=question_numbers(question),chart_numbers=tuple(numbers))
+                    refs=attach_chart_refs(sections,source_map,numbers) if chart_state else {}
                     sections,summary_state,summary_missing=integrate_model_summary(sections,source_map,selected_facts,contract)
+                    if chart_state:
+                        kept={id(s) for s in sections};merged=[r for key,rows in refs.items() if key not in kept for r in rows]
+                        for section in sections:
+                            if section.get('source')=='model' and 'chart' in section.get('fact_ids',[]):
+                                section['chart_reading']=True;section['chart_refs']=refs.get(id(section),[])
+                        first=next((s for s in sections if s.get('chart_reading')),None)
+                        if first is not None and merged:first['chart_refs']=first['chart_refs']+[r for r in merged if r not in first['chart_refs']]
+                        base['chart_reading']=dict(status=chart_state if any(s.get('chart_reading') for s in sections) else 'NOT_USED_BY_MODEL',
+                            intervals=[k for k in ('5m','1h') if k in payload['chart_bars']],image=bool(chart_png and response.get('image_attached')))
                     prefix='部分模型段落未通過資料檢查，已保留有依據的解讀。\n\n' if repaired else ''
                     if summary_state=='INCOMPLETE_HISTORY':prefix+='模型摘要未完成歷史關聯；下方另列同快照程式歷史證據。\n\n'
                     if frozen:prefix='以下回看草稿建立時快照，並非現在行情。\n\n'+prefix
@@ -736,7 +789,7 @@ def respond_context(context,question,*,enabled=False,previous_questions=None,fro
             # Only the model's own output is worth one more try; login, quota,
             # timeout and busy would fail the same way again.
             if attempt==2 or base['llm_status'] not in RETRYABLE:break
-            feedback=retry_hint(base['llm_status'],base.get('grounding_failure_code'))
+            feedback=retry_hint(base['llm_status'],base.get('grounding_failure_code'))+(CHART_RETRY_HINT if chart_state else '')
     # Program sections are a deterministic ledger, not a model's length-limited
     # narrative. Validate each section without letting an extra risk group
     # turn an otherwise valid all-period fallback into an API error.

@@ -122,13 +122,14 @@ def parse_output(output,json_output,web=False):
   return 'ok',text
  except (ValueError,KeyError,TypeError,AttributeError):return 'invalid_response',None
 
-def complete(system,prompt,*,json_output=False,model=None,effort=None,web=False):
+def complete(system,prompt,*,json_output=False,model=None,effort=None,web=False,image=None):
  info=configuration();model=model or info.get('model');effort=effort or info.get('default_effort','medium')
  result=dict(status='provider_error',text=None,model=model,requested_effort=effort,provider='codex')
  if not info.get('authenticated'):return dict(result,status=info['reason'])
  selected=next((m for m in info.get('models',[]) if m['id']==model),None)
  if not selected or effort not in selected['efforts']:return dict(result,status='invalid_configuration')
  if len(prompt)>180_000 or len(system)>30_000:return dict(result,status='invalid_configuration')
+ if image is not None and (not isinstance(image,bytes) or not image.startswith(b'\x89PNG') or len(image)>1_500_000):return dict(result,status='invalid_image')
  if not acquire_slot(SLOT):return dict(result,status='busy')
  try:
   try:timeout=float(os.getenv('GOLD_CODEX_TIMEOUT_SECONDS','120'))
@@ -137,13 +138,17 @@ def complete(system,prompt,*,json_output=False,model=None,effort=None,web=False)
   cmd=command()
   if not cmd:return dict(result,status='cli_not_installed')
   with tempfile.TemporaryDirectory(prefix='gold-desk-codex-') as cwd:
-   process=subprocess.Popen(cmd+exec_flags(system+('\n只輸出JSON物件。' if json_output else ''),web=web)+['--model',model,'-c','model_reasoning_effort='+json.dumps(effort),'-'],**options(cwd))
+   # The chart is attached to the first prompt (-i); the image-viewing tool stays off.
+   attach=[]
+   if image is not None:
+    chart=Path(cwd)/'chart.png';chart.write_bytes(image);attach=['-i',str(chart)]
+   process=subprocess.Popen(cmd+exec_flags(system+('\n只輸出JSON物件。' if json_output else ''),web=web)+attach+['--model',model,'-c','model_reasoning_effort='+json.dumps(effort),'-'],**options(cwd))
    try:out,err=process.communicate(input=prompt,timeout=timeout)
    except subprocess.TimeoutExpired:terminate(process);return dict(result,status='timeout')
   if len(out)>1_000_000 or len(err)>1_000_000:return dict(result,status='invalid_response')
   if process.returncode:
    from .claude_code import failure_status
    return dict(result,status=failure_status(err+out))
-  status,text=parse_output(out,json_output,web);return dict(result,status=status,text=text)
+  status,text=parse_output(out,json_output,web);return dict(result,status=status,text=text,image_attached=image is not None and status=='ok')
  except OSError:return dict(result,status='cli_unavailable')
  finally:SLOT.release()

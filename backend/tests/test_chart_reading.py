@@ -1,0 +1,165 @@
+"""Model chart reading (2026-11-17): same-snapshot candle image plus raw bars.
+
+A model may write a price only when it is one bar's exact open/high/low/close,
+and only inside a paragraph that cites the chart fact.
+"""
+import json
+import subprocess
+
+from fastapi.testclient import TestClient
+
+from backend import app as module
+from backend import chart_image, claude_code, codex_local
+from backend import live_assistant as live
+from backend.analysis_snapshots import SnapshotStore
+from backend.analysis_visuals import build_analysis_visuals
+from backend.tests.test_live_assistant import NOW, snapshot
+
+
+def analysis():
+    snap = snapshot()
+    context = live.build_live_context(snap, now=NOW)
+    return context, build_analysis_visuals(snap, context, NOW)
+
+
+def test_chart_inputs_are_closed_bars_only_and_render_deterministically():
+    context, chart = analysis()
+    inputs = chart_image.chart_input(chart, context)
+    payload = chart_image.bars_payload(inputs)
+    assert len(payload['5m']) == 60 and len(payload['1h']) == 20
+    assert payload['5m'][-1] == ['08:55', '4119.00', '4121.00', '4118.00', '4120.00']
+    assert 'SECRET' not in json.dumps(payload) and payload['snapshot_bid'] == '4120.12'
+    first, second = chart_image.render_png(inputs), chart_image.render_png(inputs)
+    assert first.startswith(b'\x89PNG') and first == second
+    numbers = chart_image.chart_numbers(inputs)
+    assert '4121.00' in numbers and '08:55' in numbers and '9999.99' not in numbers
+
+
+def test_missing_five_minute_frame_sends_no_chart():
+    context, chart = analysis()
+    chart['frames']['5m'] = dict(bars=[], layers=[], quality=dict(status='unavailable'))
+    assert chart_image.chart_input(chart, context) is None
+
+
+def chart_answer(monkeypatch, sections, *, image=True):
+    calls = []
+
+    def provider(*args, **kwargs):
+        calls.append(kwargs)
+        return dict(status='ok', model='test', provider='claude_code' if image else None,
+                    image_attached='image_png' in kwargs, text=json.dumps({'sections': sections}))
+    monkeypatch.setattr(live, 'explain_context', provider)
+    monkeypatch.setattr(live, 'reads_images', lambda provider=None: image)
+    context, chart = analysis()
+    return live.respond_context(context, '現在該做多還是做空？', enabled=True, chart=chart), calls
+
+
+def test_model_gets_image_and_bars_and_may_quote_an_exact_bar_price(monkeypatch):
+    answer, calls = chart_answer(monkeypatch, [
+        {'title': '看圖判讀', 'text': '5分K UTC 08:55那根最高4121.00，高點持續墊高，短線仍偏多。', 'fact_ids': ['chart']},
+        {'title': '程式背景', 'text': '{{f5_structure}}；{{f5_bias}}。', 'fact_ids': ['f5.trend']}])
+    sent = calls[0]
+    assert sent['image_png'].startswith(b'\x89PNG')
+    assert len(sent['catalog']['chart_bars']['5m']) == 60 and '讀圖' in sent['system_prompt']
+    assert answer['llm_status'] == 'ok' and '4121.00' in answer['message']
+    reading = answer['sections'][0]
+    assert reading['chart_reading'] is True
+    assert reading['chart_refs'][0]['price'] == '4121.00'
+    assert reading['chart_refs'][0]['bars'][0] == dict(interval='5m', time_utc='08:55', field='最高')
+    assert answer['chart_reading'] == dict(status='IMAGE_AND_BARS', intervals=['5m', '1h'], image=True)
+
+
+def test_price_not_on_any_bar_or_outside_a_chart_paragraph_is_rejected(monkeypatch):
+    answer, _ = chart_answer(monkeypatch, [
+        {'title': '看圖判讀', 'text': '目標價4125.50，可以先做多。', 'fact_ids': ['chart']},
+        {'title': '程式背景', 'text': '最高4121.00；{{f5_bias}}。', 'fact_ids': ['f5.trend']}])
+    assert answer['llm_status'] != 'ok' and '4125.50' not in answer['message']
+    assert '最高4121.00' not in answer['message']
+
+
+def test_text_model_gets_bars_without_an_image(monkeypatch):
+    answer, calls = chart_answer(monkeypatch, [
+        {'title': '看圖判讀', 'text': '1小時K UTC 08:00那根收4120.00，仍在高檔。', 'fact_ids': ['chart']}], image=False)
+    assert 'image_png' not in calls[0] and calls[0]['catalog']['chart_bars']['1h']
+    assert '沒有圖片' in calls[0]['system_prompt']
+    assert answer['chart_reading']['status'] == 'BARS_ONLY' and answer['chart_reading']['image'] is False
+
+
+def test_without_chart_the_existing_contract_is_unchanged(monkeypatch):
+    def provider(*args, **kwargs):
+        assert 'image_png' not in kwargs and 'chart_bars' not in kwargs['catalog']
+        return dict(status='ok', model='test', text=json.dumps({'sections': [
+            {'title': '盤面', 'text': '{{f5_bias}}。', 'fact_ids': ['f5.trend']}]}))
+    monkeypatch.setattr(live, 'explain_context', provider)
+    context, _ = analysis()
+    answer = live.respond_context(context, '現在如何', enabled=True)
+    assert 'chart_reading' not in answer
+
+
+def test_claude_sends_the_chart_as_one_stream_json_image_turn(monkeypatch):
+    seen = {}
+
+    class Process:
+        returncode = 0
+
+        def communicate(self, input=None, timeout=None):
+            seen['input'] = input
+            return ('{"type":"system"}\n' + json.dumps(dict(type='result', subtype='success', is_error=False, result='ok')) + '\n', '')
+
+    monkeypatch.setattr(claude_code, 'command', lambda: ['claude'])
+    monkeypatch.setattr(claude_code.subprocess, 'Popen', lambda argv, **kw: seen.update(argv=argv) or Process())
+    png = b'\x89PNG\r\n\x1a\nfake'
+    result = claude_code.complete('system', 'prompt', image=png)
+    assert result['status'] == 'ok' and result['image_attached'] is True
+    assert seen['argv'][seen['argv'].index('--input-format')+1] == 'stream-json' and '--tools' in seen['argv']
+    turn = json.loads(seen['input'])
+    assert turn['message']['content'][0] == dict(type='text', text='prompt')
+    assert turn['message']['content'][1]['source']['media_type'] == 'image/png'
+    assert claude_code.complete('system', 'prompt', image=b'GIF89a')['status'] == 'invalid_image'
+
+
+def test_codex_attaches_the_chart_file_and_keeps_tools_off(monkeypatch):
+    seen = {}
+
+    class Process:
+        returncode = 0
+
+        def communicate(self, input=None, timeout=None):
+            seen['file'] = open(seen['argv'][seen['argv'].index('-i')+1], 'rb').read()
+            rows = [dict(type='item.completed', item=dict(type='agent_message', text='ok')), dict(type='turn.completed')]
+            return ('\n'.join(json.dumps(r) for r in rows), '')
+
+    monkeypatch.setattr(codex_local, 'configuration', lambda: dict(authenticated=True, model='m', default_effort='low',
+                                                                  models=[dict(id='m', efforts=['low'])]))
+    monkeypatch.setattr(codex_local, 'command', lambda: ['codex'])
+    monkeypatch.setattr(codex_local.subprocess, 'Popen', lambda argv, **kw: seen.update(argv=argv) or Process())
+    png = b'\x89PNG\r\n\x1a\nfake'
+    result = codex_local.complete('system', 'prompt', image=png)
+    assert result['status'] == 'ok' and result['image_attached'] is True and seen['file'] == png
+    assert 'features.view_image=false' in seen['argv'] and 'features.shell_tool=false' in seen['argv']
+
+
+def test_chart_image_endpoint_rerenders_the_saved_snapshot(monkeypatch):
+    context, chart = analysis()
+    sid = 'b'*64
+    store = SnapshotStore()
+    store.put(dict(snapshot_id=sid, context=dict(context, snapshot_id=sid), charts=dict(snapshot_id=sid, analysis=chart)))
+    monkeypatch.setattr(module, 'analysis_snapshots', store)
+    client = TestClient(module.app)
+    response = client.get('/api/assistant/snapshots/'+sid+'/chart.png')
+    assert response.status_code == 200 and response.headers['content-type'] == 'image/png'
+    assert response.content == chart_image.render_png(chart_image.chart_input(chart, context))
+    assert client.get('/api/assistant/snapshots/not-a-snapshot/chart.png').status_code == 404
+
+
+def test_saved_and_restored_replies_keep_the_chart_reading_flags(tmp_path):
+    from backend.analysis_history import AnalysisHistory
+    from backend.tests.test_analysis_history import capture
+    reply, bundle = capture()
+    reply['chart_reading'] = dict(status='IMAGE_AND_BARS', intervals=['5m', '1h'], image=True)
+    reply['sections'] = [dict(title='看圖', text='讀圖', fact_ids=['chart'], source='model', chart_reading=True,
+                              chart_refs=[dict(price='4121.00', bars=[dict(interval='5m', time_utc='08:55', field='最高')])])]
+    saved = AnalysisHistory(tmp_path).save(reply, bundle)
+    restored = AnalysisHistory(tmp_path).reply(saved['analysis_ref'])
+    assert saved['chart_reading'] == restored['chart_reading'] == reply['chart_reading']
+    assert restored['sections'][0]['chart_refs'][0]['price'] == '4121.00'

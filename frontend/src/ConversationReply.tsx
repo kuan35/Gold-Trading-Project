@@ -5,7 +5,7 @@ import {isModelAnalysis,analysisLabel} from './assistantProvider';
 import {selectionLabel} from './modelSettings';
 import {useId,useState} from 'react';
 import LiveVolumeAnalysis,{asksVolume} from './LiveVolumeAnalysis';
-import type {MarketReply} from './LiveAssistant';import CaseComparison from './CaseComparison';
+import type {MarketReply,ChartRef} from './LiveAssistant';import CaseComparison from './CaseComparison';
 import CaseOperations,{operationLabel} from './CaseOperations';
 import {trendSignals} from './discussionPanels';
 import CaseOutcomePanel from './CaseOutcomePanel';import DraftScenarioRisk from './DraftScenarioRisk';
@@ -24,7 +24,10 @@ export function compactReplySections(r:MarketReply,question=''):MarketReply['sec
  if(isModelAnalysis(r.provider)){
   if(scenarioQuestion){const focused=[r.sections.find(s=>s.fact_ids.includes('history.outcome')),r.sections.find(s=>s.fact_ids.includes('draft.risk')),r.sections.find(s=>s.fact_ids.some(id=>/^f(5|15|1)\./.test(id)))].filter((s):s is MarketReply['sections'][number]=>Boolean(s));if(focused.length)return [...new Set(focused)];}
   const narrative=r.sections.filter(s=>s.source!=='program');
-  return compactSections((narrative.length?narrative:r.sections).filter(s=>s.fact_ids.some(id=>id!=='limits'&&!id.startsWith('history.'))));
+  const shown=compactSections((narrative.length?narrative:r.sections).filter(s=>s.fact_ids.some(id=>id!=='limits'&&!id.startsWith('history.'))));
+  // The model's own chart reading always stays visible next to the summary.
+  const reading=narrative.find(s=>s.chart_reading);
+  return reading&&!shown.includes(reading)?[...shown,reading]:shown;
  }
  const frames=r.sections.filter(s=>s.fact_ids.some(id=>/^f(5|15|1)\./.test(id)));
  const axis=/支撐|壓力|前高|前低/.test(question)?'levels':/RSI|MACD|動能/i.test(question)?'momentum':/波動|ATR/i.test(question)?'range':'trend';
@@ -40,9 +43,12 @@ export function compactReplySections(r:MarketReply,question=''):MarketReply['sec
  const future=scenarioQuestion?r.evidence.find(f=>f.id==='history.outcome'):undefined;
  return future?[...compact,{title:'歷史情境解讀',text:factText(future),fact_ids:[future.id]}]:compact;
 }
-export function AnswerSection({section:s,onChart}:{section:MarketReply['sections'][number];onChart?:()=>void}){
+const PERIOD:Record<string,string>={'5m':'5分K','1h':'1小時K'};
+/** '4121.00＝5分K UTC 08:55 最高' for each price the model read off the chart. */
+export const chartRefText=(ref:ChartRef)=>`${ref.price}＝${ref.bars.map(b=>`${PERIOD[b.interval]??b.interval} UTC ${b.time_utc} ${b.field}`).join('、')}`;
+export function AnswerSection({section:s,onChart,chartImage}:{section:MarketReply['sections'][number];onChart?:()=>void;chartImage?:string}){
  const [expanded,setExpanded]=useState(false),id=useId(),long=s.text.length>170;
- return <section className="cw-answer-section"><h3>{s.title}</h3><p id={id} className={long&&!expanded?'cw-answer-preview':undefined}>{s.text}</p><div className="cw-answer-actions">{long&&<button type="button" aria-expanded={expanded} aria-controls={id} onClick={()=>setExpanded(!expanded)}>{expanded?'收合這段':'展開這段'}</button>}{onChart&&<button type="button" className="cw-point-link" onClick={onChart}>看圖</button>}</div></section>;
+ return <section className={'cw-answer-section'+(s.chart_reading?' cw-chart-reading':'')}><h3>{s.title}{s.chart_reading&&<span className="cw-chart-badge" title="模型看了同一快照的K線圖與原始K棒；價位只能是某根K棒的開高低收">AI 看圖判讀</span>}</h3><p id={id} className={long&&!expanded?'cw-answer-preview':undefined}>{s.text}</p>{s.chart_reading&&!!s.chart_refs?.length&&<p className="fine cw-chart-refs">對照K棒：{s.chart_refs.map(chartRefText).join('；')}</p>}<div className="cw-answer-actions">{long&&<button type="button" aria-expanded={expanded} aria-controls={id} onClick={()=>setExpanded(!expanded)}>{expanded?'收合這段':'展開這段'}</button>}{onChart&&<button type="button" className="cw-point-link" onClick={onChart}>看圖</button>}{s.chart_reading&&chartImage&&<a className="cw-point-link" href={chartImage} target="_blank" rel="noreferrer">看 AI 讀的圖</a>}</div></section>;
 }
 const sourceHost=(url:string)=>{try{return new URL(url).hostname.replace(/^www\./,'');}catch{return url;}};
 export default function ConversationReply({reply:r,onChart,question='',light=false,currentRevision,showTradeAdvice=true,showSummary=true}:{reply:MarketReply;onChart:(mode:'analysis'|'cases',period?:'5m'|'15m'|'1h',selection?:ComparisonSelection)=>void;question?:string;light?:boolean;currentRevision?:number;showTradeAdvice?:boolean;showSummary?:boolean}){
@@ -55,7 +61,7 @@ export default function ConversationReply({reply:r,onChart,question='',light=fal
   {showTradeAdvice&&r.trade_advice&&<TradeAdviceCard advice={r.trade_advice} staleDraft={Boolean(r.outcome_analysis&&oldRevision(r.outcome_analysis,currentRevision))} onChart={r.snapshot_id?()=>onChart('analysis','5m'):undefined}/>}
   {r.analysis_history_error&&<p role="status">{r.analysis_history_error}</p>}
   {r.market_status!=='CURRENT'&&r.market_status!=='FROZEN'&&r.market_status!=='INFORMATION'&&<p role="status">{r.message||'行情尚未就緒，此次無法判讀完整盤面。'}</p>}
-  {(displayed.length>0||Boolean(c))&&<div className="pd-answer-grid"><div className="pd-summary">{displayed.map((s,i)=><AnswerSection key={i} section={s} onChart={r.snapshot_id&&s.fact_ids.some(id=>/^f(5|15|1)\./.test(id))?()=>onChart('analysis',s.fact_ids.some(id=>id.startsWith('f1.'))?'1h':s.fact_ids.some(id=>id.startsWith('f15.'))?'15m':'5m'):undefined}/>)}</div>
+  {(displayed.length>0||Boolean(c))&&<div className="pd-answer-grid"><div className="pd-summary">{displayed.map((s,i)=><AnswerSection key={i} section={s} chartImage={r.chart_reading?.image&&r.snapshot_id?`/api/assistant/snapshots/${encodeURIComponent(r.snapshot_id)}/chart.png`:undefined} onChart={r.snapshot_id&&s.fact_ids.some(id=>/^f(5|15|1)\./.test(id))?()=>onChart('analysis',s.fact_ids.some(id=>id.startsWith('f1.'))?'1h':s.fact_ids.some(id=>id.startsWith('f15.'))?'15m':'5m'):undefined}/>)}</div>
   {c?.side&&['CURRENT','FROZEN'].includes(r.market_status)&&<>{signalPanel(c.side==='BUY'?'做多支持':'做空支持',signals.support,'support')}{signalPanel('相反訊號',signals.against,'against')}</>}
   {c&&first&&<section className="cw-case"><h3>{first?'相似歷史案例':c.label}</h3>{first?<><p>{c.side==='BUY'?'做多':'做空'} · {first.event} · {operationLabel(p?.action)}</p><p className={p?.result==='LOSS'?'negative':p?.result==='WIN'?'positive':''}>代表單筆原報表結果：<strong>{p?.profit??'未提供'}</strong> {p?.currency_stated?p.currency:'幣別未載'}</p><button type="button" onClick={()=>onChart('cases')}>查看 K 線證據</button><CaseOperations snapshotId={r.snapshot_id??null} caseRef={first.ref}/></>:<p>{c.reason}</p>}
   </section>}</div>}

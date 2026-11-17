@@ -1,5 +1,5 @@
 import CaseReviewPanel from './CaseReviewPanel';
-import TradeResult,{TradeReturnSummary,executionReturnMarkers,priceReturnDisplay} from './TradeResult';
+import TradeResult,{TradeReturnSummary,pinExecutionMarkers,priceReturnDisplay} from './TradeResult';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {api} from './api';import Chart from './Chart';import OutcomeSummary from './OutcomeSummary';
 import {historicalDisplay,matchingOutcome,type ComparisonCharts,type ExpandedOutcome,type HorizonMinutes} from './caseComparisonData';
@@ -36,11 +36,13 @@ export default function CaseComparisonCharts({data,light,initialCaseRef,initialM
   return [...historical.bars,entry].sort((a,b)=>a.time-b.time);
  },[executionFrame,execution,historical.bars]);
  const shownBars=showExecution?executionFrame.bars:fixedBars;
- const markers=useMemo(()=>{
+ const pinnedView=useMemo(()=>{
   const availableTimes=new Set(shownBars.map(b=>b.time));
   const raw=showExecution?executionFrame.markers:execution?.markers??[];
-  return [...(showExecution?[]:historical.markers),...executionReturnMarkers(raw,execution?.result).filter(m=>availableTimes.has(m.time))].sort((a,b)=>a.time-b.time);
+  const pinned=pinExecutionMarkers(raw,execution?.result);
+  return {list:[...(showExecution?[]:historical.markers),...pinned.markers.filter(m=>availableTimes.has(m.time))].sort((a,b)=>a.time-b.time),link:pinned.link};
  },[shownBars,showExecution,executionFrame,execution,historical.markers]);
+ const markers=pinnedView.list,link=pinnedView.link;
  const entryRange=executionFocusRange(shownBars,markers,'ENTRY'),exitRange=executionFocusRange(shownBars,markers,'CLOSE');
  const viewKey=JSON.stringify([data.snapshot_id,caseRef,showExecution,minutes]);
  const focus=view.key===viewKey?view.focus:'ALL';
@@ -79,8 +81,8 @@ export default function CaseComparisonCharts({data,light,initialCaseRef,initialM
    </section>
    <section>
     <h3>{candidate?.ref??'未選取案例'} · {showExecution?'原單進出場參考':'五分 60 棒＋歷史後續'}</h3>
-    <p className="case-chart-caption">{showExecution?'綠色上箭頭為進場，紅色下箭頭為出場。':'金點為固定後續起點；進出箭頭僅在所選期間內顯示。'}{fullHolding&&`持倉已載入 ${execution?.coverage?.available_bars} 根五分K。`}</p>
-    {plottedBars.length?<Chart syncGroup={sync?data.snapshot_id+caseRef+'5m':undefined} syncAnchor={plottedBars.findIndex(b=>b.time===candidate?.['5m'].at(-1)?.time)} scope={data.snapshot_id+':'+caseRef+':5m:'+viewKey} bars={plottedBars} annotation={<TradeReturnSummary result={execution?.result}/>} markers={plottedMarkers} hoverLabel={hoverLabel} onHoverTime={executionHover} light={light} averages={false} showVolume={false} paddingBars={2} logicalRange={logicalRange?{from:0,to:plottedBars.length+2}:null} resetToken={view.revision} ariaLabel={(candidate?.ref??'歷史')+(showExecution?'五分K，原單進場與出場':'五分K，進場前與後續'+minutes+'分鐘')}/>:<p>沒有可顯示的歷史盤面。</p>}
+    <p className="case-chart-caption">{showExecution?'箭頭尖端對準原單成交價（做多：進場↑、出場↓；做空：進場↓、出場↑），右側價格軸標出進場與出場價；虛線連接進出場，綠色為獲利、紅色為虧損。':'金點為固定後續起點；進出箭頭對準成交價，僅在所選期間內顯示。'}{fullHolding&&`持倉已載入 ${execution?.coverage?.available_bars} 根五分K。`}</p>
+    {plottedBars.length?<Chart syncGroup={sync?data.snapshot_id+caseRef+'5m':undefined} syncAnchor={plottedBars.findIndex(b=>b.time===candidate?.['5m'].at(-1)?.time)} scope={data.snapshot_id+':'+caseRef+':5m:'+viewKey} bars={plottedBars} annotation={<TradeReturnSummary result={execution?.result}/>} markers={plottedMarkers} link={link} hoverLabel={hoverLabel} onHoverTime={executionHover} light={light} averages={false} showVolume={false} paddingBars={2} logicalRange={logicalRange?{from:0,to:plottedBars.length+2}:null} resetToken={view.revision} ariaLabel={(candidate?.ref??'歷史')+(showExecution?'五分K，原單進場與出場':'五分K，進場前與後續'+minutes+'分鐘')}/>:<p>沒有可顯示的歷史盤面。</p>}
    </section>
    <section className="case-fused-outcome" aria-label="圖上案例的後續數值">
     <h3>{candidate?.ref??'歷史案例'} · 固定後續 {minutes} 分鐘</h3>

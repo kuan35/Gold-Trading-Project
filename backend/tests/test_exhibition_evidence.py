@@ -21,7 +21,14 @@ def test_overlay_never_moves_partial_entry_to_next_bar():
     value=execution_overlay(source,p,bars,cutoff=2000)
     assert [m['time'] for m in value['markers']]==[600,1200]
     assert value['markers'][0]['executed_at']==601
-    assert value['markers'][0]['price'] is None
+    entry,close=value['markers']
+    assert (entry['price'],entry['shape'],entry['position'],entry['price_inside_bar'])==('2000','arrowUp','atPriceBottom',True)
+    assert (close['price'],close['shape'],close['position'])==('2010','arrowDown','atPriceTop')
+    sell=execution_overlay({'side':'SELL','entry':'2000','exit':'2015'},p,bars,cutoff=2000)['markers']
+    assert [(m['shape'],m['position']) for m in sell]==[('arrowDown','atPriceTop'),('arrowUp','atPriceBottom')]
+    assert sell[1]['price_inside_bar'] is False
+    unknown=execution_overlay({'side':'BUY','entry':'bad','exit':'2010'},p,bars,cutoff=2000)['markers']
+    assert unknown[0]['price'] is None and unknown[0]['position']=='belowBar'
     assert execution_overlay(source,p,[],cutoff=2000)['markers']==[]
     assert execution_overlay(source,p,bars,cutoff=1000)['status']=='UNAVAILABLE'
 

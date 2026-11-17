@@ -183,10 +183,16 @@ def build_context(engine: Engine, draft: dict | None = None, side: str | None = 
         return context
 
 
+def reads_images(provider_override=None):
+    """Only the official Claude/Codex CLIs receive chart images; the Groq text model gets bars only."""
+    return (provider_override or os.getenv('GOLD_LLM_PROVIDER','openai_compatible').strip()) in ('claude_code','codex')
+
+
 def explain_context(context: dict, question: str, *, catalog: dict | None = None,
                     system_prompt: str | None = None, response_format: dict | None = None,
                     image_url: str | None = None, model_override: str | None = None,
-                    request_opt_in: bool = False, effort_override: str | None = None,provider_override:str|None=None,web:bool=False) -> dict:
+                    request_opt_in: bool = False, effort_override: str | None = None,provider_override:str|None=None,web:bool=False,
+                    image_png: bytes | None = None) -> dict:
     selected=provider_override or os.getenv('GOLD_LLM_PROVIDER','openai_compatible').strip()
     model=(model_override or os.getenv('GOLD_CLAUDE_MODEL','sonnet')) if selected=='claude_code' else model_override or os.getenv('GOLD_LLM_MODEL','gpt-4.1-mini')
     result=dict(status='disabled',text=None,model=model)
@@ -206,7 +212,7 @@ def explain_context(context: dict, question: str, *, catalog: dict | None = None
         payload=catalog if catalog is not None else context
         response=complete(system_prompt or (SELECT_SYSTEM if catalog is not None else SYSTEM),
           scrub(question)+'\ncontext:\n'+json.dumps(payload,ensure_ascii=False),json_output=catalog is not None or response_format is not None,
-          model=model_override,effort=effort_override,**({'web':True} if web else {}))
+          model=model_override,effort=effort_override,**({'web':True} if web else {}),**({'image':image_png} if image_png is not None else {}))
         if response['status']=='ok' and catalog is None:
             if unverified_claim(context,response['text']):return dict(response,status='unverified_claim',text=None)
             response['text']=scrub(response['text'])
