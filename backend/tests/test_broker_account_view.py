@@ -71,6 +71,27 @@ def test_history_is_actual_execution_not_requested_volume_and_money_uses_own_pre
     assert d['role']=='CLOSE' and 'net_pnl' not in d
 
 
+def test_orders_and_deals_carry_the_environment_they_came_from():
+    # 2026-11-23: a LIVE pending order was listed with the DEMO source label.
+    td=Proto(symbolId=4,tradeSide=2,volume=200,openTimestamp=1800000000000)
+    order=Proto(orderId=7,tradeData=td,orderType=2,orderStatus=1,limitPrice=3590.2)
+    deal=Proto(dealId=8,orderId=7,positionId=9,symbolId=4,tradeSide=2,filledVolume=200,
+        executionPrice=3590.2,executionTimestamp=1800000002000,dealStatus=2)
+    assert payload.account_source(False)=='ctrader_demo_xauusd' and payload.account_source(True)=='ctrader_live_xauusd'
+    assert payload.decode_order(order,4,10000)['source']=='ctrader_demo_xauusd'
+    assert payload.decode_deal(deal,4,10000)['source']=='ctrader_demo_xauusd'
+    live=payload.account_source(True)
+    assert payload.decode_order(order,4,10000,live)['source']=='ctrader_live_xauusd'
+    assert payload.decode_deal(deal,4,10000,live)['source']=='ctrader_live_xauusd'
+
+
+def test_the_stream_labels_account_rows_with_its_own_environment():
+    source=Path(__file__).resolve().parents[2].joinpath('scripts','stream_ctrader_demo.py').read_text(encoding='utf-8')
+    assert 'account_label=account_source(is_live)' in source
+    assert "decode_order(o,symbol_id,symbol_rules['lot_size_cents'],account_label)" in source
+    assert "decode(item,symbol_id,symbol_rules['lot_size_cents'],account_label)" in source
+
+
 def test_parent_marks_pnl_stale_independently_of_fresh_account_and_tick():
     from backend.demo_market_stream import DemoMarketStream
     stream=DemoMarketStream();stream._start=lambda:None;stream._status='CONNECTED'

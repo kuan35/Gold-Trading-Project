@@ -17,7 +17,7 @@ from hashlib import sha256
 from threading import Thread
 
 from scripts.check_ctrader_demo import decode_spot_quote, load_local_config
-from scripts.ctrader_account_payloads import money, decode_positions, decode_order, decode_deal, apply_unrealized, close_request_args
+from scripts.ctrader_account_payloads import money, decode_positions, decode_order, decode_deal, apply_unrealized, close_request_args, account_source
 from scripts.live_candles import LiveCandles
 from scripts.position_command_payloads import close_limit_args,protection_args,protection_ack,verify_close_ack,cancel_order_args,cancel_ack
 from backend.order_binding import history_result
@@ -86,6 +86,7 @@ def run(config: dict[str, str], *, readonly_live: bool=False, trade_live: bool=F
     if trade_live and config.get('CTRADER_LIVE_TRADING_ENABLED') != 'YES':
         raise ValueError('LIVE_TRADING_DISABLED')
     is_live = readonly_live or trade_live
+    account_label=account_source(is_live)
     from ctrader_open_api import Client, EndPoints, Protobuf, TcpProtocol
     from ctrader_open_api.messages.OpenApiCommonMessages_pb2 import ProtoHeartbeatEvent
     from ctrader_open_api.messages.OpenApiMessages_pb2 import (
@@ -192,7 +193,7 @@ def run(config: dict[str, str], *, readonly_live: bool=False, trade_live: bool=F
         position_ids={str(p.positionId) for p in response.position}
         account['positions']=decode_positions(response.position,symbol_id,symbol_rules['lot_size_cents'])
         account['pending_orders']=[value for o in response.order
-            if (value:=decode_order(o,symbol_id,symbol_rules['lot_size_cents']))]
+            if (value:=decode_order(o,symbol_id,symbol_rules['lot_size_cents'],account_label))]
         account['all_positions_count']=len(response.position)
         account['all_pending_orders_count']=len(response.order)
         account['status']='CURRENT'
@@ -244,7 +245,7 @@ def run(config: dict[str, str], *, readonly_live: bool=False, trade_live: bool=F
             history_failed(kind);return
         decode=decode_order if kind=='orders' else decode_deal
         rows=[value for item in getattr(response,'order' if kind=='orders' else 'deal')
-              if (value:=decode(item,symbol_id,symbol_rules['lot_size_cents']))]
+              if (value:=decode(item,symbol_id,symbol_rules['lot_size_cents'],account_label))]
         rows.sort(key=lambda v:(v.get('updated_at_utc') or v.get('executed_at_utc') or v.get('created_at_utc') or '',v['id']),reverse=True)
         limited=bool(response.hasMore) or len(rows)>500
         emit('broker_'+kind,dict(status='CURRENT',items=rows[:500],has_more=limited,

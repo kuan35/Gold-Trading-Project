@@ -118,6 +118,47 @@ def test_claude_sends_the_chart_as_one_stream_json_image_turn(monkeypatch):
     assert claude_code.complete('system', 'prompt', image=b'GIF89a')['status'] == 'invalid_image'
 
 
+def stream_run(monkeypatch, rows):
+    out = '\n'.join(json.dumps(row, ensure_ascii=False) for row in rows) + '\n'
+
+    class Process:
+        returncode = 0
+
+        def communicate(self, input=None, timeout=None):
+            return (out, '')
+
+    monkeypatch.setattr(claude_code, 'command', lambda: ['claude'])
+    monkeypatch.setattr(claude_code.subprocess, 'Popen', lambda argv, **kw: Process())
+    return claude_code.complete('system', 'prompt', json_output=True, image=b'\x89PNG\r\n\x1a\nfake')
+
+
+def block(kind, value, message_id='msg_1'):
+    content = dict(type='text', text=value) if kind == 'text' else dict(type='thinking', thinking=value)
+    return dict(type='assistant', message=dict(id=message_id, content=[content]))
+
+
+def test_a_json_answer_split_across_text_blocks_is_read_whole(monkeypatch):
+    # 2026-11-23: the CLI split one answer around a rate_limit_event and its result held only the tail.
+    head = '{"sections":[{"title":"綜合建議","text":"偏多，五分鐘支撐{{f5_support}'
+    tail = '}，一小時轉折參考{{f1_resistance}}。","fact_ids":["f5.levels"]}]}'
+    result = stream_run(monkeypatch, [dict(type='system', subtype='init'), block('thinking', '想一下'), block('text', head),
+                                      dict(type='rate_limit_event'), block('text', tail),
+                                      dict(type='result', subtype='success', is_error=False, result=tail)])
+    assert result['status'] == 'ok'
+    assert json.loads(result['text'])['sections'][0]['text'] == '偏多，五分鐘支撐{{f5_support}}，一小時轉折參考{{f1_resistance}}。'
+
+
+def test_a_complete_result_is_kept_even_when_an_earlier_block_said_something_else(monkeypatch):
+    first = '{"sections":[{"title":"草稿","text":"舊","fact_ids":[]}]}'
+    final = '{"sections":[{"title":"綜合建議","text":"新","fact_ids":["f5.trend"]}]}'
+    result = stream_run(monkeypatch, [block('text', first), block('thinking', '再想'), block('text', final),
+                                      dict(type='result', subtype='success', is_error=False, result=final)])
+    assert result['status'] == 'ok' and json.loads(result['text'])['sections'][0]['text'] == '新'
+    broken = stream_run(monkeypatch, [block('text', '{"sections":[{"ti'), block('text', 'not json'),
+                                      dict(type='result', subtype='success', is_error=False, result='not json')])
+    assert broken['status'] == 'invalid_response'
+
+
 def test_codex_attaches_the_chart_file_and_keeps_tools_off(monkeypatch):
     seen = {}
 

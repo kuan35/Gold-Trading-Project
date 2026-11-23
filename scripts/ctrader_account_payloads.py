@@ -65,7 +65,16 @@ def decode_positions(positions,symbol_id,lot_size):
         if p.tradeData.symbolId==symbol_id and p.tradeData.tradeSide in (1,2)]
 
 
-def decode_order(order,symbol_id,lot_size):
+DEMO_SOURCE='ctrader_demo_xauusd'
+LIVE_SOURCE='ctrader_live_xauusd'
+
+
+def account_source(is_live):
+    """The source label for rows read from this connection; LIVE rows never wear the DEMO label."""
+    return LIVE_SOURCE if is_live else DEMO_SOURCE
+
+
+def decode_order(order,symbol_id,lot_size,source=DEMO_SOURCE):
     td=order.tradeData
     if td.symbolId!=symbol_id or td.tradeSide not in (1,2):return None
     status={1:'ACCEPTED',2:'FILLED',3:'REJECTED',4:'EXPIRED',5:'CANCELLED'}.get(order.orderStatus,'UNKNOWN')
@@ -86,10 +95,10 @@ def decode_order(order,symbol_id,lot_size):
         tp=str(order.takeProfit) if order.HasField('takeProfit') else None,
         created_at_utc=stamp(optional(td,'openTimestamp')),
         updated_at_utc=stamp(optional(order,'utcLastUpdateTimestamp')),
-        source='ctrader_demo_xauusd')
+        source=source)
 
 
-def decode_deal(deal,symbol_id,lot_size):
+def decode_deal(deal,symbol_id,lot_size,source=DEMO_SOURCE):
     if deal.symbolId!=symbol_id or deal.tradeSide not in (1,2):return None
     close=optional(deal,'closePositionDetail')
     digits=int(close.moneyDigits) if close and close.HasField('moneyDigits') else int(deal.moneyDigits) if deal.HasField('moneyDigits') else 2
@@ -117,7 +126,7 @@ def decode_deal(deal,symbol_id,lot_size):
         swap=money(close.swap,digits) if close and close.HasField('swap') else None,
         commission=money(close.commission,digits) if close and close.HasField('commission') else
             money(deal.commission,int(deal.moneyDigits) if deal.HasField('moneyDigits') else 2) if deal.HasField('commission') else None,
-        source='ctrader_demo_xauusd')
+        source=source)
 
 
 def apply_unrealized(account,rows,digits,expected_ids,now):

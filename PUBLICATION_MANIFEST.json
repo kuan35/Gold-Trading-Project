@@ -50,8 +50,8 @@
       "sha256": "89cd7a1982b1bf9419a05a7519423d0d82409eb7c9e2341add813f0a871b1c2f"
     },
     "HANDOFF.md": {
-      "bytes": 85810,
-      "sha256": "78c88f403ecc256eb54aebbfe4cff069b634c142c6632247210ff68f8e129218"
+      "bytes": 86761,
+      "sha256": "d673583afb6c5a898c6842dbda3d263cff71e12fdafe20b6b97094442870f226"
     },
     "LICENSE": {
       "bytes": 1304,
@@ -158,8 +158,8 @@
       "sha256": "74a8870c35f2e4c3477b37217b3ee73e3549778dce32285a29962282207dc326"
     },
     "backend/claude_code.py": {
-      "bytes": 10374,
-      "sha256": "d97eb9d4c6e75e72853970c6f2551430d0a2b8b9f025c31ae02f5a32bb852d9b"
+      "bytes": 11453,
+      "sha256": "665ec0e3823c010c23c6e6cb1ce7e3c612fad3aeb3662a02b68476254d23c414"
     },
     "backend/close_legs.py": {
       "bytes": 17205,
@@ -394,8 +394,8 @@
       "sha256": "b7444d559f4957a4edbe7c0be041dee663dec3039bc61095f680c8700a90448b"
     },
     "backend/tests/test_broker_account_view.py": {
-      "bytes": 7697,
-      "sha256": "300739ac4388bd19e345a72ffbe8168add6a773f42f185859bdee4354462566e"
+      "bytes": 9088,
+      "sha256": "185e86866f82107ff25a82cc96171dada2f7a482627b3df15fd0d847905da7d5"
     },
     "backend/tests/test_broker_activity.py": {
       "bytes": 4208,
@@ -466,8 +466,8 @@
       "sha256": "ad6b039482a5c9e999970ca7db9591b8e334f750bebd0c2629481fa9887a4816"
     },
     "backend/tests/test_chart_reading.py": {
-      "bytes": 13172,
-      "sha256": "8acd95475fa73efb9646ec24369ae454ea135864051090ce02c9cdef6fe633d1"
+      "bytes": 15676,
+      "sha256": "6b7c34b89216dcf65c93d48e5ad4cc4ce6de11ade555700a8bbbc168bd0eb320"
     },
     "backend/tests/test_claude_code.py": {
       "bytes": 7308,
@@ -2118,8 +2118,8 @@
       "sha256": "8de5cfb4080892b3224d255790deab083a68eb42b4a3ff9fc4d4db50986f8018"
     },
     "scripts/ctrader_account_payloads.py": {
-      "bytes": 8022,
-      "sha256": "7c69b669d1c6855b5060d75cb0f04777829a3f3660aeebff2700e861dc14d271"
+      "bytes": 8291,
+      "sha256": "adb754bb9e03a5974d6a9bfcdf8d6cff6b9cd81563d0007a9e3776d354e430d5"
     },
     "scripts/data_bundle.py": {
       "bytes": 10647,
@@ -2194,8 +2194,8 @@
       "sha256": "ce821238bc34a3520e3edebe406079115ff316826aa2034561b45c74d9249efe"
     },
     "scripts/stream_ctrader_demo.py": {
-      "bytes": 34479,
-      "sha256": "6a58015e50ac2580d95f89fd24fc7565900e81781dfc99517d930f15fd01a0ee"
+      "bytes": 34566,
+      "sha256": "b810d35ccd9b5fba240f8aee156b03b73b1610898643724bdd86ffbf8d1d7958"
     },
     "scripts/stream_ctrader_live_readonly.py": {
       "bytes": 524,

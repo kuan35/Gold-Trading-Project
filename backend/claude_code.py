@@ -157,6 +157,23 @@ def stream_result(stdout):
     return found
 
 
+def stream_text(stdout):
+    """Every text block of the last assistant message, joined in order.
+
+    The CLI can split one answer into several text blocks (2026-11-23: around a
+    rate_limit_event) while its result row keeps only the last block.
+    """
+    messages=[]
+    for line in stdout.splitlines():
+        try:row=json.loads(line)
+        except ValueError:continue
+        if isinstance(row,dict) and row.get('type')=='assistant' and isinstance(row.get('message'),dict):messages.append(row['message'])
+    if not messages:return ''
+    last=messages[-1].get('id')
+    return ''.join(item['text'] for message in messages if last is None or message.get('id')==last
+                   for item in message.get('content') or [] if isinstance(item,dict) and item.get('type')=='text' and isinstance(item.get('text'),str))
+
+
 def complete(system,prompt,*,json_output=False,model=None,effort=None,web=False,image=None):
     model=(model or os.getenv('GOLD_CLAUDE_MODEL','sonnet')).strip()
     effort=(effort or os.getenv('GOLD_CLAUDE_EFFORT','medium')).strip()
@@ -198,7 +215,10 @@ def complete(system,prompt,*,json_output=False,model=None,effort=None,web=False,
         if not isinstance(text,str) or not text.strip():return dict(result,status='invalid_response')
         if json_output:
             try:text=json_object_text(text)
-            except ValueError:return dict(result,status='invalid_response')
+            except ValueError:
+                # A result holding only the last of several text blocks is read whole from the stream.
+                try:text=json_object_text(stream_text(stdout) if image is not None else '')
+                except ValueError:return dict(result,status='invalid_response')
         return dict(result,status='ok',text=text.strip(),image_attached=image is not None)
     except OSError:return dict(result,status='cli_unavailable')
     finally:SLOT.release()

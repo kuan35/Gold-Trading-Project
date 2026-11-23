@@ -1,3 +1,10 @@
+## 2026-11-23 — Claude 拆段答案與 LIVE 來源標籤修正（Claude Code）
+
+- Claude 看圖回答偶發 `invalid_response`：CLI 的 stream-json 有時把一個 JSON 答案拆成兩個 text block（中間夾 `rate_limit_event`），`result` 只保留最後一段。`claude_code.py` 新增 `stream_text()`，只在 `result` 解析失敗時改用同一則訊息所有 text block 串接後的內容；`result` 本身完整時行為不變。
+- LIVE 委託與成交紀錄的 `source` 原本寫死為 `ctrader_demo_xauusd`。`ctrader_account_payloads.py` 新增 `account_source()`，`decode_order`／`decode_deal` 接受 `source`（預設 DEMO），行情程式依連線環境傳入；LIVE 紀錄改標 `ctrader_live_xauusd`。
+- 測試：新增拆段答案、完整 result 不被覆蓋、DEMO／LIVE 來源標籤等測試；發布後端 1177 passed，product 後端 1174 passed／1 skipped。
+- branch／commit：`main`，見本次提交。
+
 ## 2026-11-18 — 綜合建議必須使用 AI 看圖判讀（Claude Code）
 
 - 使用者發現「綜合建議」沒有用到讀圖（實測 Codex／Claude 的第一段都只引用程式事實，讀圖另寫一段，兩段價位各說各話），要求修改。
