@@ -71,3 +71,23 @@ def test_conditional_model_explanation_is_retained_with_both_scenario_facts(monk
  value=answer('CPI是什麼','knowledge',None,enabled=True)
  assert value['provider']=='codex_market_analysis' and value['llm_status']=='ok'
  assert value['gold_relation']['bullish'] and value['gold_relation']['bearish']
+
+
+def test_event_facts_read_in_chinese_and_taiwan_time():
+ # 2026-12-17: the demo showed raw English titles, ISO timestamps and SCHEDULED／CURRENT.
+ s=feed();s['as_of_utc']='2026-12-17T06:00:00+00:00'
+ base=s['events'][0]
+ s['events']=[dict(base,title='Consumer Price Index',scheduled_at_utc='2026-12-10T13:30:00+00:00',date='2026-12-10'),
+  dict(base,id='pce',title='Personal Income and Outlays, November 2026',topic='PCE',scheduled_at_utc='2026-12-23T13:30:00+00:00',date='2026-12-23'),
+  dict(base,id='fed',title='FOMC會議（末日）',topic='FOMC',scheduled_at_utc=None,date='2027-01-27',timing_precision='DATE_ONLY')]
+ s['news']=[dict(title='Bowman, Introductory Remarks',summary='',source='fed',source_url='https://example.test',published_at_utc='2026-12-16T15:00:00+00:00',freshness='CURRENT',fetched_at_utc='2026-12-17T05:00:00+00:00',gold_relation=relationship('FED_SPEECH'))]
+ values={k:v for f in macro_facts(s) for k,v in f['values'].items()}
+ assert values['macro_event1_title_state']=='美國消費者物價指數（CPI）'
+ assert values['macro_event1_time']=='2026/12/10（四）21:30 台灣時間'
+ assert values['macro_event1_status_state']=='時間已過，本系統未取得公布值'
+ assert values['macro_event2_title_state']=='美國個人所得與支出（含PCE物價）2026年11月'
+ assert values['macro_event2_status_state']=='已排程'
+ assert values['macro_event3_time']=='美東日期 2027/1/27，時刻待確認'
+ assert values['macro_news1_title_state']=='聯準會理事鮑曼（Bowman）談話：Introductory Remarks'
+ assert values['macro_news1_time']=='2026/12/16（三）23:00 台灣時間'
+ assert not any('SCHEDULED' in str(v) or 'T13:30' in str(v) for v in values.values())

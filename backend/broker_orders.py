@@ -7,12 +7,41 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_DOWN
 from pathlib import Path
 from contextlib import contextmanager
 import json
+import os
 import sqlite3
 from threading import RLock
 from uuid import uuid4
 
 from .engine import DomainError, amount, money
 from .position_management import PositionManagement
+
+
+def _utc(value):
+    try:parsed=datetime.fromisoformat(str(value).replace('Z','+00:00'))
+    except ValueError:return None
+    return parsed.astimezone(timezone.utc) if parsed.tzinfo else None
+
+
+def activity_reset_point():
+    """The owner's local reset point (GOLD_ACTIVITY_SINCE_UTC); unset or invalid shows everything."""
+    raw=os.getenv('GOLD_ACTIVITY_SINCE_UTC','').strip()
+    return _utc(raw) if raw else None
+
+
+def since_reset(collection,cutoff):
+    """Broker history stays at the broker; the local view hides rows whose latest clock is before the reset.
+
+    A row without any clock is kept, so live state is never hidden by a missing field.
+    """
+    if cutoff is None or not isinstance(collection.get('items'),list):return collection
+    def latest(row):
+        clocks=[c for c in (_utc(row.get(k)) for k in ('executed_at_utc','updated_at_utc','created_at_utc') if row.get(k)) if c]
+        return max(clocks) if clocks else None
+    kept=[row for row in collection['items'] if (clock:=latest(row)) is None or clock>=cutoff]
+    result=dict(collection,items=kept,hidden_before_utc=cutoff.isoformat(),hidden_count=len(collection['items'])-len(kept))
+    start=_utc(collection.get('from_utc')) if collection.get('from_utc') else None
+    if start is not None and start<cutoff:result['from_utc']=cutoff.isoformat()
+    return result
 
 
 D = Decimal
@@ -509,11 +538,11 @@ class BrokerOrders(PositionManagement):
                     **{key:result.get(key) for key in ('status','order_id','execution_price','error_code','updated_at_utc')},
                     position_id=result.get('position_id') or ctx.get('position_id'),
                     account_scope='CURRENT' if account_key and ctx.get('account_key')==account_key else 'UNKNOWN'))
-        history=snapshot.get('history') or {}
+        history=snapshot.get('history') or {};cutoff=activity_reset_point()
         return dict(source=f'ctrader_{self.environment}_xauusd',environment=self.environment,
             connection_status=snapshot.get('connection_status','UNAVAILABLE'),
             account_scope='CURRENT' if account_key else 'LOCAL_SAVED',
             submissions=dict(items=rows,total=len(eligible),offset=offset,limit=limit,has_more=len(eligible)>offset+limit),
-            broker_orders=dict(status='LOADING',items=[],has_more=False) | (history.get('broker_orders') or {}),
-            broker_deals=dict(status='LOADING',items=[],has_more=False) | (history.get('broker_deals') or {}),
+            broker_orders=since_reset(dict(status='LOADING',items=[],has_more=False) | (history.get('broker_orders') or {}),cutoff),
+            broker_deals=since_reset(dict(status='LOADING',items=[],has_more=False) | (history.get('broker_deals') or {}),cutoff),
             updated_at_utc=datetime.now(timezone.utc).isoformat())

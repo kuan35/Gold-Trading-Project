@@ -97,3 +97,39 @@ def test_live_readonly_api_keeps_bars_but_never_exposes_private_volume_source(mo
     response=TestClient(app.app).get('/api/live-readonly')
     assert response.status_code==200 and response.json()['bars']['5m'][0]['time']==300
     assert KEY not in response.text and 'tick_volume_source_key' not in response.json()
+
+
+def test_live_skipped_tick_check_keeps_price_context_cases_and_says_so():
+    from backend.case_context import build_case_context
+    cases,profiles,q=fixture();q['tick_volume']=dict(status='SKIPPED',reason='LIVE_SOURCE_DIFFERS')
+    r=ContextIndex(cases,profiles,tick_volume_store=Volumes()).retrieve(q,'BUY')
+    tick=r['comparison']['tick_volume']
+    assert r['rule_status']=='PASSED' and r['total']==2
+    assert tick['enabled'] is False and tick['skipped'] is True and tick['query_reason']=='LIVE_SOURCE_DIFFERS'
+    assert r['comparison']['ruleset']=='context_price_v1'
+    assert not any(k.startswith('tick_volume') for k in r['comparison']['rejections'])
+    assert all('tick_comparison' not in c for c in r['cases'])
+    context=build_case_context(dict(r,query_side='BUY'))
+    assert context['status']=='PASSED' and context['counts']['displayed']==2
+    assert context['tick_volume']['skipped'] is True
+    assert any(f['id']=='history.tick_volume_skipped' for f in context['facts'])
+
+
+def test_live_snapshot_skips_tick_comparison_but_demo_still_binds_source(monkeypatch):
+    import importlib
+    from datetime import datetime,timezone
+    from threading import RLock
+    from types import SimpleNamespace
+    app=importlib.import_module('backend.app');seen=[]
+    store=SimpleNamespace(retrieve=lambda *a,**kw:(seen.append(kw['query_candidate']) or {'comparison':{'method':'context_contract_v1'}}))
+    monkeypatch.setattr(app,'engine',SimpleNamespace(lock=RLock(),cases=store))
+    from backend.tests.test_dual_path_retrieval import candles
+    p=profile();five=candles(300,61)
+    for row in five:row['volume']=100
+    def snap(environment):
+        return dict(connection_status='CONNECTED',environment=environment,
+            quote={'status':'CURRENT','source_time_utc':datetime.fromtimestamp(CLOCK+5,timezone.utc).isoformat()},
+            bars={'5m':five,'1h':p['pre_entry_bars']['1h']},tick_volume_source_key=KEY)
+    app._live_retrieval(snap('live'),'BUY');app._live_retrieval(snap('demo'),'BUY')
+    assert seen[0]['tick_volume']=={'status':'SKIPPED','reason':'LIVE_SOURCE_DIFFERS'}
+    assert seen[1]['tick_volume']['status']=='AVAILABLE'

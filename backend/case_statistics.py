@@ -55,9 +55,8 @@ def aggregate_fact(summary):
     values=dict(pool_total=str(summary['total']),pool_known=str(summary['known_results']),
         pool_wins=str(summary['wins']),pool_unknown=str(summary['unknown_results']),
         pool_win_rate=summary['win_rate_pct'] or '資料不足',pool_price_count=str(summary['price_results_count']),
-        pool_mean_return=summary['mean_price_return_pct'] or '資料不足',pool_mean_move=summary['mean_move_per_oz'] or '資料不足')
-    r=amount(summary['mean_price_return_pct'])
-    values['pool_return_state']='平均價格報酬為正' if r is not None and r>0 else '平均價格報酬為負' if r is not None and r<0 else '平均價格報酬為零' if r is not None else '平均價格報酬未知'
+        pool_mean_move=summary['mean_move_per_oz'] or '資料不足')
+    # 2026-12-17 user decision: the uncosted average price return is no longer shown or cited.
     text='全部符合的相似案例{{pool_total}}組，每組取一筆代表原單。'
     # 2026-11-12: 「歷史勝率」 always travels with its count and a 95% Wilson range.
     if summary['known_results']:
@@ -66,8 +65,8 @@ def aggregate_fact(summary):
             pool_sample_state='樣本少於10筆，只供參考' if summary['known_results']<10 else '樣本數足夠計算區間')
     text+=('歷史勝率{{pool_win_rate}}%（有效報表損益{{pool_known}}筆中{{pool_wins}}筆獲利，{{pool_ci_level}}%區間約{{pool_win_low}}%至{{pool_win_high}}%，{{pool_sample_state}}）；另{{pool_unknown}}筆缺損益。這是過去的結果，不是這次的勝率。'
            if summary['known_results'] else '缺少有效報表損益，無法計算歷史勝率。')
-    text+=('依{{pool_price_count}}筆有效原單進出價，平均價格報酬{{pool_mean_return}}%（未扣成本），方向調整後每盎司平均價差{{pool_mean_move}}美元。'
-           if summary['price_results_count'] else '缺少合法原單進出價，無法計算平均價格報酬及每盎司價差。')
+    text+=('依{{pool_price_count}}筆有效原單進出價，方向調整後每盎司平均價差{{pool_mean_move}}美元。'
+           if summary['price_results_count'] else '缺少合法原單進出價，無法計算每盎司價差。')
     for i,row in enumerate(summary['pnl_by_currency'][:3]):
         p=f'pool_money{i}_'
         m=Decimal(row['mean_pnl'])

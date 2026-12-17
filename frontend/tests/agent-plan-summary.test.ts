@@ -56,6 +56,6 @@ test('pooled historical performance replaces a single original trade in the summ
   wins:3,losses:2,flat:1,unknown_results:0,win_rate_pct:'50.00',price_results_count:6,mean_price_return_pct:'16.6667',mean_move_per_oz:'16.6667',
   unknown_currency_results:0,pnl_by_currency:[{currency:'USD',count:6,mean_pnl:'16.67',mean_win:'43.33',mean_loss:'-15.00'}]}}} as unknown as MarketReply;
  const html=renderToStaticMarkup(createElement(AgentAnswer,{reply:r,onChart:()=>{}}));
- assert.match(html,/歷史案例整體表現/);assert.match(html,/50.00%/);assert.match(html,/16.6667%/);assert.match(html,/16.67 USD/);
+ assert.match(html,/歷史案例整體表現/);assert.match(html,/50.00%/);assert.doesNotMatch(html,/16.6667%|平均價格報酬/);assert.match(html,/16.6667 USD\/oz/);assert.match(html,/16.67 USD/);
  assert.doesNotMatch(html,/2023年10月3日/);
 });

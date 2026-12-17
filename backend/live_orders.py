@@ -71,13 +71,14 @@ class LiveBrokerOrders(BrokerOrders):
         if draft.get('intent') == 'OPEN':
             self._check_open_risk(snapshot, draft, limits)
 
-    def create_close(self, snapshot, position_id, *, order_type='MARKET', limit_price=None, stop_price=None, volume_pct=None):
+    def create_close(self, snapshot, position_id, **options):
         # Same market close and 減碼 as DEMO; price-based closes are local 到價自動減碼
         # conditions (close_legs.py). Closing only shrinks exposure, so the
-        # open-order stop/lot limits do not apply.
+        # open-order stop/lot limits do not apply. Every option is passed through:
+        # a fired condition sends volume_cents/_from_leg (2026-11-23 LIVE: a fixed
+        # signature raised TypeError and the condition ended UNKNOWN without sending).
         self._limits()
-        return super().create_close(snapshot, position_id, order_type=order_type, limit_price=limit_price,
-                                    stop_price=stop_price, volume_pct=volume_pct)
+        return super().create_close(snapshot, position_id, **options)
 
     def create_protection(self, snapshot, position_id, changes):
         self._limits()

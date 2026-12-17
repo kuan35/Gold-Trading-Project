@@ -242,19 +242,26 @@ def plan_answer(monkeypatch, replies, advice=True):
     return live.respond_context(context, '現在該做多還是做空？', enabled=True, chart=chart), calls
 
 
-def test_trade_summary_that_ignores_the_chart_is_retried_once(monkeypatch):
+def test_trade_summary_that_ignores_the_chart_is_shown_at_once_with_a_note(monkeypatch):
+    # 2026-12-17 user decision: no second model call just because the summary skipped the chart.
     answer, calls = plan_answer(monkeypatch, [[PLAIN, READ], [LEAD, READ]])
-    assert len(calls) == 2 and '綜合建議）沒有用到你看圖的判讀' in calls[1]
-    assert '第一段（綜合建議' in calls[0]
-    assert answer['attempts'] == 2 and answer['chart_reading']['summary_uses_chart'] is True
+    assert len(calls) == 1 and '第一段（綜合建議' in calls[0]
+    assert answer['attempts'] == 1 and answer['chart_reading']['summary_uses_chart'] is False
+    assert answer['message'].startswith('綜合建議未使用讀圖')
+
+
+def test_trade_summary_that_reads_the_chart_keeps_its_bar_reference(monkeypatch):
+    answer, calls = plan_answer(monkeypatch, [[LEAD, READ]])
+    assert len(calls) == 1 and answer['chart_reading']['summary_uses_chart'] is True
     first = answer['sections'][0]
     assert first['title'] == '綜合建議' and first['chart_reading'] is True
     assert first['chart_refs'][0]['price'] == '4121.00'
+    assert not answer['message'].startswith('綜合建議未使用讀圖')
 
 
 def test_summary_still_without_chart_is_shown_with_a_plain_note(monkeypatch):
     answer, calls = plan_answer(monkeypatch, [[PLAIN, READ], [PLAIN, READ]])
-    assert len(calls) == 2 and answer['chart_reading']['summary_uses_chart'] is False
+    assert len(calls) == 1 and answer['chart_reading']['summary_uses_chart'] is False
     assert answer['message'].startswith('綜合建議未使用讀圖')
     retried, _ = plan_answer(monkeypatch, [[PLAIN, READ], None])
     assert retried['provider'] == 'codex_market_analysis' and retried['attempts'] == 1
@@ -277,6 +284,28 @@ def test_retry_quotes_the_rejected_rough_price_back_to_the_model(monkeypatch):
 
 
 def test_a_worse_retry_keeps_the_first_grounded_answer(monkeypatch):
-    answer, calls = plan_answer(monkeypatch, [[PLAIN, READ], [ROUGH, PLAIN]])
+    answer, calls = plan_answer(monkeypatch, [[BROKEN, READ], [BROKEN, ROUGH]], advice=False)
     assert len(calls) == 2 and answer['attempts'] == 1
+    assert answer['message'].startswith('第一段結論未通過資料檢查')
+    answer, calls = plan_answer(monkeypatch, [[PLAIN, READ], [ROUGH, PLAIN]])
+    assert len(calls) == 1 and answer['attempts'] == 1
     assert answer['sections'][0]['title'] == '綜合建議' and answer['message'].startswith('綜合建議未使用讀圖')
+
+
+BROKEN = {'title': '綜合建議', 'text': '偏空，{{f5_unknown 先觀望，跌破支撐再做空。', 'fact_ids': ['f5.levels']}
+
+
+def test_a_dropped_first_paragraph_is_retried_even_for_a_plain_question(monkeypatch):
+    # 2026-11-23 16:21 LIVE: 「現在做空可嗎」 lost its lead to an unclosed token and was not retried,
+    # so the answer opened with the history paragraph and no conclusion.
+    answer, calls = plan_answer(monkeypatch, [[BROKEN, READ], [PLAIN, READ]], advice=False)
+    assert len(calls) == 2 and '第一段（直接回答問題的結論）' in calls[1]
+    assert answer['attempts'] == 2 and answer['sections'][0]['title'] == '綜合建議'
+    assert answer['sections'][0]['source'] == 'model'
+
+
+def test_a_lead_still_dropped_after_the_retry_says_so_plainly(monkeypatch):
+    answer, calls = plan_answer(monkeypatch, [[BROKEN, READ], [BROKEN, READ]], advice=False)
+    assert len(calls) == 2 and answer['message'].startswith('第一段結論未通過資料檢查')
+    passed, calls = plan_answer(monkeypatch, [[PLAIN, READ]], advice=False)
+    assert len(calls) == 1 and not passed['message'].startswith('第一段結論未通過資料檢查')

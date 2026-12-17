@@ -28,6 +28,7 @@
 .ag-live i{width:7px;height:7px;border-radius:50%;background:currentColor;animation:gx-pulse 2s infinite}
 .ag-live.ag-off{color:var(--muted);background:transparent;border-color:var(--line)}
 .ag-acct strong{font:600 14px var(--font-num)}
+.ag-acct-updating strong{opacity:.55}
 .ag-icon-btn{width:38px;height:38px;padding:0!important;line-height:1;display:flex!important;align-items:center;justify-content:center;border-radius:12px!important;background:var(--surface)!important;border:1px solid var(--line)!important;color:var(--ink);cursor:pointer;font-size:18px}
 .ag-icon-btn.ag-on{border-color:rgba(245,196,107,.45)!important;color:var(--gold-1)}
 .ag-environment{display:flex;align-items:center;gap:6px;white-space:nowrap;color:var(--muted);font-size:11px}

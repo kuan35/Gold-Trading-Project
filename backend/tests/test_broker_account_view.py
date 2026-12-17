@@ -165,3 +165,14 @@ def test_old_pnl_reply_is_not_applied_to_a_reconciled_position_volume():
     scope['pnl_received'](object(),1)
     assert account=={'positions':[{'id':'1','lot':'0.20'}]}
     assert refreshed==[True] and scope['pending']['pnl'] is False
+
+
+def test_a_close_deal_carries_the_broker_balance_after_it():
+    # 2026-11-23: per-trade return % needs the balance the broker reports with each close.
+    close=Proto(grossProfit=-202,swap=0,commission=0,moneyDigits=2,balance=9798,entryPrice=3616.46)
+    deal=Proto(dealId=8,orderId=7,positionId=9,symbolId=4,tradeSide=2,filledVolume=100,
+        executionPrice=3614.44,executionTimestamp=1800000002000,dealStatus=2,closePositionDetail=close)
+    assert payload.decode_deal(deal,4,10000)['balance_after']=='97.98'
+    opening=Proto(dealId=9,orderId=8,positionId=9,symbolId=4,tradeSide=1,filledVolume=100,
+        executionPrice=3616.46,executionTimestamp=1800000001000,dealStatus=2)
+    assert payload.decode_deal(opening,4,10000)['balance_after'] is None

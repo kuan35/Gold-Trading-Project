@@ -5,6 +5,7 @@ import {brokerConnectionIssue,type DemoMarket,type BrokerEnvironment} from '../d
 import {useLiveCandles} from '../useLiveCandles';import {mergeLiveBars,type LiveChartFrame} from '../liveCandles';
 import LiveCandleChart from '../LiveCandleChart';import {DeskIcon} from '../DeskChrome';import AnimatedPrice from './AnimatedPrice';
 import type {DraftChartState} from '../DraftChartOverlay';
+import {steadyAccount,type LastGood} from '../accountDisplay';
 export function AgentOrb({busy,size=44}:{busy:boolean;size?:number}){
  return <span className={`ag-orb ${busy?'ag-orb-busy':''}`} style={{width:size,height:size}} aria-hidden="true"><i/><b/></span>;
 }
@@ -45,7 +46,10 @@ export function AgentTopbar({market,light,onTheme,drawerOpen=false,onDrawer,titl
  </header>;
  const q=market?.quote,a=market?.account,live=market?.connection_status==='CONNECTED'&&q?.status==='CURRENT'&&typeof q.age_seconds==='number'&&q.age_seconds>=0&&q.age_seconds<=5&&Number(q.bid)>0&&Number(q.ask)>=Number(q.bid);
  const connectionIssue=brokerConnectionIssue(market);
- const acct=a?.status==='CURRENT'&&a.pnl_status==='CURRENT',pnl=Number(a?.xau_net_unrealized_pnl);
+ const steady=useRef<{env:string;last:LastGood}>({env:environment,last:null});
+ if(steady.current.env!==environment)steady.current={env:environment,last:null};
+ const view=steadyAccount(a,steady.current.last,Date.now());steady.current.last=view.last;
+ const shown=view.figures,pnl=Number(shown.pnl),updating=shown.updating?' ag-acct-updating':'',updatingTip=shown.updating?'帳戶資料更新中，暫時顯示上一筆確認值':undefined;
  return <header className="ag-topbar">
   {title&&<h1 className="ag-page-title">{title}</h1>}
   <div className="ag-sym"><strong>XAUUSD</strong><small>現貨黃金</small></div>
@@ -53,9 +57,9 @@ export function AgentTopbar({market,light,onTheme,drawerOpen=false,onDrawer,titl
   <div className="ag-quote" title="買進或平掉空單時參考的價格"><small>可買進價</small><AnimatedPrice className="ag-ask" value={live?q?.ask:null}/></div>
   <span className={`ag-live ${live?'':'ag-off'}`} data-tip={connectionIssue??(live?`cTrader ${environment.toUpperCase()} 即時報價，延遲 `+(q?.age_seconds??0).toFixed(1)+' 秒':'正在連線券商')}><i/>{live?'即時':connectionIssue?'LIVE 設定待完成':'等待即時報價'}</span>
   <div className="ag-spacer"/>
-  <div className="ag-acct"><small>{environment.toUpperCase()} 淨值</small><strong><AnimatedPrice value={acct?a?.equity:null}/></strong></div>
-  <div className="ag-acct"><small>黃金浮動</small><strong className={Number.isFinite(pnl)?(pnl>=0?'ag-up':'ag-down'):''}><AnimatedPrice value={acct?a?.xau_net_unrealized_pnl:null}/></strong></div>
-  <div className="ag-acct"><small>持倉</small><strong>{acct?a?.positions.length:'—'}</strong></div>
+  <div className={'ag-acct'+updating} title={updatingTip}><small>{environment.toUpperCase()} 淨值{shown.updating?' · 更新中':''}</small><strong><AnimatedPrice value={shown.equity}/></strong></div>
+  <div className={'ag-acct'+updating} title={updatingTip}><small>黃金浮動</small><strong className={shown.pnl!==null&&Number.isFinite(pnl)?(pnl>=0?'ag-up':'ag-down'):''}><AnimatedPrice value={shown.pnl}/></strong></div>
+  <div className={'ag-acct'+updating} title={updatingTip}><small>持倉</small><strong>{shown.positions??'—'}</strong></div>
   <label className="ag-environment">交易環境 <select aria-label="交易環境" value={environment} disabled={!onEnvironment} onChange={e=>onEnvironment?.(e.target.value as BrokerEnvironment)}><option value="demo">DEMO 模擬</option><option value="live">LIVE 真實資金</option></select></label>
   <button type="button" className="ag-icon-btn ag-kbd-btn" aria-label="開啟指令面板" data-tip={`指令面板：快速切頁與推進 K 棒（${SHORTCUT}）`} onClick={()=>window.dispatchEvent(new Event('gd:palette'))}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>指令</span><kbd>{SHORTCUT}</kbd></button>
   <button type="button" className="ag-icon-btn" aria-label={light?'切換深色':'切換淺色'} data-tip={light?'切換成深色主題':'切換成淺色主題'} onClick={onTheme}><DeskIcon name="sun"/></button>

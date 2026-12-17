@@ -92,13 +92,13 @@ def test_summary_contract_keeps_current_pool_and_shape_in_model_first_paragraph(
         assert '第一段必須' in kw['system_prompt']
         assert not any(secret in json.dumps(catalog) for secret in ['2003.074','SYNTHETIC_CASE_0','2023-10-03'])
         return dict(status='ok',provider='claude_code',text=json.dumps({'sections':[
-            dict(title='這筆委託評估',text='做多草稿有歷史支持：同池{{pool_price_count}}筆有效原單平均價格報酬{{pool_mean_return}}%；但當時{{f5_live_reading_state}}，案例事件{{hist1_event_state}}仍須比較反證。',
+            dict(title='這筆委託評估',text='做多草稿有歷史支持：同池{{pool_price_count}}筆有效原單每盎司平均價差{{pool_mean_move}}美元；但當時{{f5_live_reading_state}}，案例事件{{hist1_event_state}}仍須比較反證。',
                  fact_ids=['draft.terms','history.aggregate','f5.trend','history.case1'])]}))
     monkeypatch.setattr(live,'explain_context',provider)
     reply=live.respond_context(bundle['context'],'這筆委託怎麼看？',enabled=True,frozen=True)
     assert reply['summary_evidence_state']=='COMPLETE'
     assert first_model(reply)['text'].startswith('做多草稿有歷史支持')
-    assert '0.1537%' in first_model(reply)['text']
+    assert '3.0740美元' in first_model(reply)['text']
     assert '當時' in first_model(reply)['text']
 
 
@@ -126,16 +126,16 @@ def test_model_missing_history_is_explicit_and_program_stats_do_not_become_model
     assert reply['summary_evidence_state']=='INCOMPLETE_HISTORY'
     assert reply['llm_status']=='partial_grounding'
     assert reply['sections'][0]['source']=='model'
-    assert '0.1537%' not in first_model(reply)['text']
+    assert '3.0740' not in first_model(reply)['text']
     assert 'history.aggregate' not in first_model(reply)['fact_ids']
-    assert any(s['source']=='program' and '0.1537%' in s['text'] for s in reply['sections'][1:])
+    assert any(s['source']=='program' and '3.0740' in s['text'] for s in reply['sections'][1:])
     assert '未完成歷史關聯' in reply['message']
 
 
 def test_pool_token_without_correct_denominator_is_not_complete(monkeypatch):
     bundle=full_bundle()
     monkeypatch.setattr(live,'explain_context',lambda *a,**k:dict(status='ok',text=json.dumps({'sections':[
-        dict(title='這筆委託評估',text='當時{{f5_live_reading_state}}；同池平均報酬{{pool_mean_return}}%是支持，但案例{{hist1_event_state}}仍有反證。',
+        dict(title='這筆委託評估',text='當時{{f5_live_reading_state}}；同池每盎司平均價差{{pool_mean_move}}美元是支持，但案例{{hist1_event_state}}仍有反證。',
              fact_ids=['f5.trend','history.aggregate','history.case1'])]})))
     reply=live.respond_context(bundle['context'],'這筆委託怎麼看？',enabled=True,frozen=True)
     assert reply['summary_evidence_state']=='INCOMPLETE_HISTORY'
@@ -153,6 +153,6 @@ def test_negative_prediction_warning_is_not_rejected_as_a_prediction():
 def test_pool_percentage_tokens_always_display_their_unit_once():
     facts=full_bundle()['context']['facts']
     for suffix in ['', '%']:
-        rows=live.render_sections([dict(title='歷史參照',text='歷史平均價格報酬{{pool_mean_return}}'+suffix+'；歷史獲利比例{{pool_win_rate}}'+suffix+'。',fact_ids=['history.aggregate'])],facts)
-        assert '0.1537%' in rows[0]['text'] and '100.00%' in rows[0]['text']
+        rows=live.render_sections([dict(title='歷史參照',text='歷史獲利比例{{pool_win_rate}}'+suffix+'。',fact_ids=['history.aggregate'])],facts)
+        assert '100.00%' in rows[0]['text']
         assert '%%' not in rows[0]['text']

@@ -5,7 +5,7 @@ import type {CasePerformanceData} from './CasePerformance';
 
 export type CaseComparisonData={status:string;label:string;reason:string;method:string;side:string;snapshot_id:string|null;query_as_of_utc:number|null;
  performance?:CasePerformanceData;
- tick_volume?:{enabled:boolean;limit?:string;query_relative?:string|null;query_status?:string;query_reason?:string|null};
+ tick_volume?:{enabled:boolean;skipped?:boolean;limit?:string;query_relative?:string|null;query_status?:string;query_reason?:string|null};
  query_state:{event:string;tail_direction:string};counts:{eligible:number|null;passed:number|null;displayed:number};
  cases:{ref:string;case_id?:string;event:string;tail_direction:string;similarities:string[];differences:string[];tick_activity?:{query_relative:string;case_relative:string;multiplier:string;limit:string}|null;representative?:{result:string;profit:string|null;currency:string|null;currency_stated:boolean;side:string;action:string;lot:string|null};metrics:{key:string;label:string;actual:string|null;tolerance:string|null;unit:string;passed:boolean|null}[]}[];
  distribution?:{total:number|null;wins:number|null;losses:number|null;flat:number|null;unknown:number|null;basis:string};
@@ -18,6 +18,7 @@ export default function CaseComparison({comparison:c,snapshotId,hideCharts=false
  const [opened,setOpened]=useState(false);
  return <section className="case-comparison" aria-label="同一快照歷史案例比較">
   <header><strong>{c.label}</strong><span>{c.side} · 情境規則</span></header><p>{c.reason}</p>
+  {c.tick_volume?.skipped&&<p>LIVE 盤面未比對 tick 報價活躍度：歷史案例的 tick 參考來自另一個報價源，不能直接比較；其餘情境條件照常檢查。</p>}
   {c.tick_volume?.enabled&&<p>已納入 tick 報價活躍度，非成交量。量比為末根已收五分K與前20根均量比較；目前量比 {c.tick_volume.query_relative??'無法比較'}，與歷史案例差距最多 {c.tick_volume.limit??'未知'} 倍。</p>}
   <p className="fine">可比較觀察列 {c.counts.eligible??'未知'} · 相似案例 {c.counts.passed??'未知'} 組（展示 {c.counts.displayed} 組）。已收棒截止：{utc(c.query_as_of_utc)}</p>
   {!!c.rejections.length&&<><ul>{c.rejections.map(r=><li key={r.key}>{r.label}：{r.count} 列</li>)}</ul><p className="fine">一列可有多個未通過原因，不能相加當作案例總數。</p></>}

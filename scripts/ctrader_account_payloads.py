@@ -123,6 +123,7 @@ def decode_deal(deal,symbol_id,lot_size,source=DEMO_SOURCE):
         status={2:'FILLED',3:'PARTIALLY_FILLED',4:'REJECTED',5:'REJECTED',6:'ERROR',7:'MISSED'}.get(deal.dealStatus,'UNKNOWN'),
         role='CLOSE' if close else 'OPEN',
         realized_gross_pnl=money(close.grossProfit,digits) if close else None,
+        balance_after=money(close.balance,digits) if close and close.HasField('balance') else None,
         swap=money(close.swap,digits) if close and close.HasField('swap') else None,
         commission=money(close.commission,digits) if close and close.HasField('commission') else
             money(deal.commission,int(deal.moneyDigits) if deal.HasField('moneyDigits') else 2) if deal.HasField('commission') else None,

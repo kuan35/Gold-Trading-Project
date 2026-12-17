@@ -127,7 +127,7 @@ def build_case_context(retrieval,query=None,*,snapshot_id=None):
         counts=dict(eligible=count(comparison.get('eligible_rows')),passed=count(retrieval.get('total')) if status=='PASSED' else None if status=='INSUFFICIENT_DATA' else 0,displayed=0),
         cases=[],rejections=[],facts=[],distribution=distribution(retrieval,status))
     tick=comparison.get('tick_volume') or {'enabled':False}
-    result['tick_volume']={k:tick[k] for k in ('enabled','limit','query_status','query_reason','query_relative','ruleset') if k in tick}
+    result['tick_volume']={k:tick[k] for k in ('enabled','skipped','limit','query_status','query_reason','query_relative','ruleset') if k in tick}
     def fact(ident,text,values):result['facts'].append(dict(id=ident,text=text,values=values))
     performance=retrieval.get('original_performance')
     if status=='PASSED' and isinstance(performance,dict) and performance.get('total')==result['counts']['passed']:
@@ -137,6 +137,8 @@ def build_case_context(retrieval,query=None,*,snapshot_id=None):
     fact('history.status','歷史案例判定：{{history_status_state}}。{{history_reason_state}}；操作方向{{history_side_state}}，通過{{history_count}}群。',
         dict(history_status_state=label,history_reason_state=reason,history_side_state={'BUY':'做多','SELL':'做空'}.get(result['side'],'未指定'),history_count=str(result['counts']['passed']) if result['counts']['passed'] is not None else '資料不足'))
     thresholds=comparison.get('thresholds') or {}
+    if tick.get('skipped'):
+        fact('history.tick_volume_skipped','LIVE盤面本次未比對tick報價活躍度：歷史案例的tick參考來自另一個報價源，不能直接比較；其餘情境條件照常檢查。',{})
     if tick.get('enabled'):
         fact('history.tick_volume','已納入tick報價活躍度條件：目前量比{{tick_query_ratio}}，差距最多{{tick_limit}}倍。{{tick_basis_state}}',
             dict(tick_query_ratio=number(tick.get('query_relative'),4) or '無法比較',tick_limit=str(TICK_LIMIT),

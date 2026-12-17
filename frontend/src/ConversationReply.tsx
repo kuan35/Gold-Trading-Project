@@ -17,7 +17,7 @@ export function compactSections(sections:MarketReply['sections']){
 }
 const factText=(f:MarketReply['evidence'][number])=>f.text.replace(/\{\{([a-z0-9_]+)\}\}/g,(_,k)=>f.values[k]??'資料不足');
 export function compactReplySections(r:MarketReply,question=''):MarketReply['sections']{
- if(r.analysis_mode==='gold_knowledge'||r.analysis_mode==='macro_events'){
+ if(r.analysis_mode==='gold_knowledge'||r.analysis_mode==='macro_events'||r.analysis_mode==='general_chat'){
   const narrative=r.sections.filter(s=>s.source!=='program');return (narrative.length?narrative:r.sections).slice(0,4);
  }
  const scenarioQuestion=/後續|情境|逆向|回撤|停損|停利|風險/.test(question);
@@ -56,7 +56,7 @@ export default function ConversationReply({reply:r,onChart,question='',light=fal
  const provider=analysisLabel(r.provider)+(isModelAnalysis(r.provider)&&r.llm_status==='partial_grounding'?'＋程式':'');
  const signals=trendSignals(r,c?.side==='BUY'||c?.side==='SELL'?c.side:null);
  const signalPanel=(title:string,items:typeof signals.support,kind:string)=><section className={`pd-signal pd-signal-${kind}`}><h3>{title}</h3>{items.length?<ul>{items.map(s=><li key={s.factId}><span>{s.period}</span><div>{s.text}<small>已收棒</small>{r.snapshot_id&&<button type="button" onClick={()=>onChart('analysis',s.period)}>看圖</button>}</div></li>)}</ul>:<p>{kind==='support'?'目前沒有明確的同向趨勢訊號。':'目前沒有明確的反向趨勢訊號。'}</p>}</section>;
- return <article className="cw-reply"><header><strong>{r.market_status==='INFORMATION'?'黃金知識與事件':'盤面重點'}</strong><small>{new Date(r.as_of_utc).toLocaleTimeString('zh-TW',{hour12:false})} · {provider}{r.model?` · ${selectionLabel(r.model,r.requested_effort)}`:''}</small></header>
+ return <article className="cw-reply"><header><strong>{r.analysis_mode==='general_chat'?'黃金交易助手':r.market_status==='INFORMATION'?'黃金知識與事件':'盤面重點'}</strong><small>{new Date(r.as_of_utc).toLocaleTimeString('zh-TW',{hour12:false})} · {provider}{r.model?` · ${selectionLabel(r.model,r.requested_effort)}`:''}</small></header>
   {r.web_sources?.length?<p className="fine cw-web-sources">網路搜尋整理，數字已由程式對照原始網頁 · 來源：{r.web_sources.map((u,i)=><span key={u}>{i?'、':''}<a href={u} target="_blank" rel="noreferrer noopener">{sourceHost(u)}</a></span>)}</p>:null}
   {showTradeAdvice&&r.trade_advice&&<TradeAdviceCard advice={r.trade_advice} staleDraft={Boolean(r.outcome_analysis&&oldRevision(r.outcome_analysis,currentRevision))} onChart={r.snapshot_id?()=>onChart('analysis','5m'):undefined}/>}
   {r.chart_reading?.summary_uses_chart===false&&r.trade_advice&&<p className="fine" role="note">綜合建議未使用讀圖；看圖判讀見下方段落。</p>}

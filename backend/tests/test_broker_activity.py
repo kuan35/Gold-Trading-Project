@@ -52,6 +52,30 @@ def test_first_history_failure_has_an_empty_collection_instead_of_missing_items(
     assert result['broker_deals']=={'status':'UNAVAILABLE','items':[],'has_more':False}
 
 
+def test_owner_reset_point_hides_older_broker_history_without_hiding_live_state(tmp_path,monkeypatch):
+    # 2026-11-23: the owner restarted; cTrader keeps old deals, so the local view starts at a reset point.
+    stream=Stream();s=BrokerOrders(stream,tmp_path/'journal.sqlite3')
+    history={'broker_orders':{'status':'CURRENT','from_utc':'2026-11-01T00:00:00+00:00','has_more':False,'items':[
+                 {'id':'old','created_at_utc':'2026-11-23T02:44:07+00:00','updated_at_utc':'2026-11-23T02:44:21+00:00'},
+                 {'id':'still-open','created_at_utc':'2026-11-22T09:00:00+00:00','updated_at_utc':'2026-11-23T04:10:00+00:00'},
+                 {'id':'no-clock'}]},
+             'broker_deals':{'status':'CURRENT','from_utc':'2026-11-01T00:00:00+00:00','has_more':False,'items':[
+                 {'id':'closed-before','executed_at_utc':'2026-11-23T03:24:16.101000+00:00'},
+                 {'id':'after','executed_at_utc':'2026-11-23T05:00:00Z'}]}}
+    snapshot=dict(stream.value,history=history)
+    monkeypatch.delenv('GOLD_ACTIVITY_SINCE_UTC',raising=False)
+    assert [r['id'] for r in s.activity(snapshot)['broker_deals']['items']]==['closed-before','after']
+    monkeypatch.setenv('GOLD_ACTIVITY_SINCE_UTC','2026-11-23T03:30:00+00:00')
+    result=s.activity(snapshot)
+    assert [r['id'] for r in result['broker_orders']['items']]==['still-open','no-clock']
+    assert [r['id'] for r in result['broker_deals']['items']]==['after']
+    assert result['broker_deals']['hidden_count']==1 and result['broker_orders']['hidden_count']==1
+    assert result['broker_deals']['hidden_before_utc']=='2026-11-23T03:30:00+00:00'
+    assert result['broker_deals']['from_utc']=='2026-11-23T03:30:00+00:00'
+    monkeypatch.setenv('GOLD_ACTIVITY_SINCE_UTC','not-a-time')
+    assert len(s.activity(snapshot)['broker_deals']['items'])==2
+
+
 def test_saved_submission_history_pages_are_stable_and_do_not_hide_older_rows(tmp_path):
     stream=Stream();s=BrokerOrders(stream,tmp_path/'journal.sqlite3')
     for i in range(3):

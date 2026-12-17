@@ -34,14 +34,15 @@ def test_sell_returns_are_direction_adjusted_and_average_fact_masks_values():
     from backend.live_assistant import writer_facts
     fact=stats.aggregate_fact(summary)
     assert '10.0000' not in json.dumps(writer_facts([fact]))
-    assert '{{pool_mean_return}}' in fact['text']
+    assert '{{pool_mean_return}}' not in fact['text'] and 'pool_mean_return' not in fact['values']
+    assert '{{pool_mean_move}}' in fact['text']
 
 
 def test_aggregate_fact_also_renders_when_a_model_is_unavailable():
     from backend.live_assistant import render_sections
     fact=stats.aggregate_fact(stats.summarize_original_trades(rows()))
     result=render_sections([dict(title='歷史整體表現',text=fact['text'],fact_ids=[fact['id']])],[fact])
-    assert '16.6667%' in result[0]['text']
+    assert '16.6667%' not in result[0]['text'] and '16.6667美元' in result[0]['text']
 
 
 def test_cited_historical_win_rate_is_allowed_but_cannot_be_called_this_trades_probability():

@@ -1,9 +1,11 @@
 import {PositionReturns,displayReturn,closedMarginReturn} from './AccountScenario';
 import {useState} from 'react';
+import {brokerErrorText} from './brokerErrors';
 import Decimal from 'decimal.js';
 import type {DemoMarket,BrokerEnvironment} from './demoMarket';
 import {useBrokerActivity,type BrokerActivity,type BrokerHistory,type BrokerRecord} from './brokerActivity';
 import BrokerClosePanel from './BrokerClosePanel';
+import PnlExportPanel from './PnlExportPanel';
 import BrokerPositionActions from './BrokerPositionActions';
 import BrokerPendingCancel from './BrokerPendingCancel';
 
@@ -19,7 +21,11 @@ const fresh=(status?:string)=>status==='CURRENT';
 
 function HistoryNotice({history}:{history?:BrokerHistory}){
  return <>{!history||history.status==='LOADING'?<p className="fine">正在向券商讀取紀錄…</p>:history.status!=='CURRENT'?<p role="status" className="fine">券商紀錄未就緒或已過期，以下若有資料為最後快照。</p>:null}
-  {history?.has_more&&<p className="fine">尚有更多券商紀錄；此快照只顯示最近 30 天、最多 500 筆，請至 cTrader 查看完整帳戶歷史。</p>}</>;
+  {history?.has_more&&<p className="fine">尚有更多券商紀錄；此快照只顯示最近 30 天、最多 500 筆，請至 cTrader 查看完整帳戶歷史。</p>}<HiddenNotice history={history}/></>;
+}
+// The owner's local reset point hides older broker rows; the broker itself keeps them.
+export function HiddenNotice({history}:{history?:BrokerHistory}){
+ return history?.hidden_count?<p className="fine">重新開始前的 {history.hidden_count} 筆已移到本機封存檔，這裡不顯示；券商端仍保留完整歷史。</p>:null;
 }
 
 function OrdersTable({items,submitted=false,currency,environment='demo'}:{items:BrokerRecord[];submitted?:boolean;currency:string;environment?:'demo'|'live'}){
@@ -27,7 +33,7 @@ function OrdersTable({items,submitted=false,currency,environment='demo'}:{items:
   <tbody>{items.map((r,i)=><tr key={r.draft_id??r.id??i} data-status={r.status}><td>{time(r.created_at_utc)}<small>{r.order_id??r.client_order_id??'尚無券商編號'}{r.account_scope==='UNKNOWN'?' · 舊紀錄帳戶未標記':''}</small></td>
    <td>{r.intent==='PROTECT'?'修改保護':r.intent==='CANCEL'?'取消掛單':r.intent==='CLOSE'?'平倉':r.intent==='OPEN'?'進場／加倉':'—'}{r.position_id&&<small>部位 {r.position_id}</small>}</td><td>{submitted&&r.intent==='CLOSE'?'原':''}{sideLabel(r.side)}</td><td>{orderLabel(r.order_type)}</td><td>{r.lot??'—'}{r.filled_lot!=null&&<small>已成交 {r.filled_lot}</small>}</td>
    <td>{r.limit_price??(submitted&&r.order_type==='MARKET'?'市價':r.price)??'—'}</td><td>{r.execution_price??'—'}</td>
-   <td>{statusLabel(r.status)}{r.status==='UNKNOWN'&&<small>請至 cTrader 核對，勿重送</small>}{r.error_code&&<small>{r.error_code}</small>}</td></tr>)}</tbody>
+   <td>{statusLabel(r.status)}{r.status==='UNKNOWN'&&<small>請至 cTrader 核對，勿重送</small>}{r.error_code&&<small>{brokerErrorText(r.error_code)}</small>}</td></tr>)}</tbody>
  </table>{!items.length&&<p className="broker-empty">{submitted?`尚無本工作台已送出的 ${environment.toUpperCase()} 委託；草稿未確認不會出現在送單紀錄。`:'此範圍目前沒有可顯示的券商訂單。'}</p>}<span className="sr-only">帳戶幣別 {currency}</span></div>;
 }
 
@@ -64,7 +70,7 @@ export function BrokerAccountView({market,activity,tab,error='',environment='dem
     {submitted?<><OrdersTable items={submitted.items} submitted currency={currency} environment={environment}/><div className="broker-history-pages"><span>第 {submitted.items.length?submitted.offset+1:0}–{Math.min(submitted.offset+submitted.items.length,submitted.total)} 筆／共 {submitted.total} 筆</span>
      <button disabled={submitted.offset===0} onClick={()=>onPage(Math.max(0,submitted.offset-submitted.limit))}>上一頁</button><button disabled={!submitted.has_more} onClick={()=>onPage(submitted.offset+submitted.limit)}>下一頁</button></div></>:<p>正在讀取本機送單紀錄…</p>}
     <h3>券商最近 30 天訂單</h3><HistoryNotice history={activity?.broker_orders}/><OrdersTable items={activity?.broker_orders.items??[]} currency={currency} environment={environment}/>
-    <h3>券商成交明細</h3><p className="fine">每次部分成交可各有一筆；平倉顯示已實現毛損益，佣金與隔夜費另列，不能直接當作淨損益。報酬率＝已實現毛損益 ÷ 進場保證金（以目前帳戶槓桿推算，含槓桿）；下方「價格」是不含槓桿的價格變動。</p><HistoryNotice history={activity?.broker_deals}/>
+    <h3>券商成交明細</h3><HiddenNotice history={activity?.broker_deals}/><PnlExportPanel environment={environment}/><p className="fine">每次部分成交可各有一筆；平倉顯示已實現毛損益，佣金與隔夜費另列，不能直接當作淨損益。報酬率＝已實現毛損益 ÷ 進場保證金（以目前帳戶槓桿推算，含槓桿）；下方「價格」是不含槓桿的價格變動。</p><HistoryNotice history={activity?.broker_deals}/>
     <div className="table-scroll"><table><thead><tr><th>成交時間／編號</th><th>方向</th><th>進出場</th><th>手數</th><th>成交價</th><th>報酬率（含槓桿，未扣成本）</th><th>狀態</th><th>已實現毛損益 {currency}</th><th>佣金</th><th>隔夜費</th></tr></thead>
      <tbody>{activity?.broker_deals.items.map(r=><tr key={r.id}><td>{time(r.executed_at_utc)}<small>{r.id} · 訂單 {r.order_id??'—'}</small></td><td>{sideLabel(r.side)}</td><td>{['FILLED','PARTIALLY_FILLED'].includes(r.status)?r.role==='CLOSE'?'平倉成交':'進場成交':'未確認成交'}</td><td>{r.lot??'—'}</td><td>{r.execution_price??'—'}</td><td>{(()=>{const lev=closedMarginReturn(r,a?.account_leverage,market?.symbol?.lot_size_cents);const price=r.role==='CLOSE'&&['FILLED','PARTIALLY_FILLED'].includes(r.status)&&r.price_return_pct!=null?displayReturn(r.price_return_pct):null;return <>{lev?<strong className={lev.startsWith('-')?'negative':'positive'} title={`以目前帳戶槓桿 1:${a?.account_leverage} 推算進場保證金；券商紀錄沒有逐筆保證金，實際值可能不同`}>約 {lev}</strong>:price??'—'}{lev&&price&&<small>價格 {price}</small>}</>;})()}{r.position_entry_price&&<small>原進場 {r.position_entry_price}</small>}</td><td>{statusLabel(r.status)}</td><td className={color(r.realized_gross_pnl)}>{number(r.realized_gross_pnl)}</td><td>{number(r.commission)}</td><td>{number(r.swap)}</td></tr>)}</tbody></table>
      {!activity?.broker_deals.items.length&&<p className="broker-empty">此範圍尚無可顯示的券商成交。</p>}</div>

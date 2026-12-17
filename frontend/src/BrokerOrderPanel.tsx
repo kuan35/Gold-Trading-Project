@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {api,key} from './api';
+import {brokerErrorText} from './brokerErrors';
 import type {DemoMarket} from './demoMarket';
 import type {Draft,OrderType,Side,LiveRetrievalMethod} from './types';
 import {PoolEvidence} from './SimilarityEvidence';
@@ -59,7 +60,7 @@ export default function BrokerOrderPanel({market,side,onSideChange,retrievalMeth
       <PoolEvidence pool={draft.retrieval}/>
       <DraftCaseAssistant key={draft.id} draftId={draft.id}/>
       <div className="limitations">{draft.risk.warnings.map((warning,index)=><p key={index}>{warning}</p>)}</div>
-      {result&&<div role="status"><strong>{resultLabel(result.status)}</strong><p>券商委託 ID：{result.order_id??'尚未回報'}{result.execution_price?` · 成交價 ${result.execution_price}`:''}</p>{result.error_code&&<p>券商錯誤碼：{result.error_code}</p>}</div>}
+      {result&&<div role="status"><strong>{resultLabel(result.status)}</strong><p>券商委託 ID：{result.order_id??'尚未回報'}{result.execution_price?` · 成交價 ${result.execution_price}`:''}</p>{result.error_code&&<p>{brokerErrorText(result.error_code)}</p>}</div>}
       {error&&<p className="modal-error" role="alert">{error}</p>}
     </div><div className="dialog-actions"><button disabled={busy} onClick={()=>void cancel()}>{result?'關閉':'取消草稿'}</button>{result?<button className="primary" disabled={busy} onClick={()=>{void cancel().then(()=>document.getElementById('broker-account-panel')?.scrollIntoView({block:'start',behavior:'auto'}));}}>查看持倉與紀錄</button>:<button className="primary" disabled={busy} onClick={()=>void confirm()}>{busy?'等待券商回報…':'確認送出 DEMO 委託'}</button>}</div></>}</dialog>
   </section>;

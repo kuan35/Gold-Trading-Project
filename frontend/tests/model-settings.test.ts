@@ -9,8 +9,8 @@ test('model controls show selectors and no enable checkbox',()=>{
  assert.match(html,/<option value="opus" selected="">/);assert.match(html,/<option value="high" selected="">/);
 });
 test('invalid saved selections reset to a bounded default',()=>{
- assert.deepEqual(decodeModelSelection(null),{model:'sonnet',effort:'medium'});
- assert.deepEqual(decodeModelSelection('{"model":"shell","effort":"ultracode"}'),{model:'sonnet',effort:'medium'});
+ assert.deepEqual(decodeModelSelection(null),{model:'sonnet',effort:'low',provider:'codex'});
+ assert.deepEqual(decodeModelSelection('{"model":"shell","effort":"ultracode"}'),{model:'sonnet',effort:'low',provider:'codex'});
  assert.deepEqual(decodeModelSelection('{"model":"haiku","effort":"max"}'),{model:'haiku',effort:'max'});
  assert.equal(selectionLabel('opus','high'),'Opus · 思考設定：深入');
 });

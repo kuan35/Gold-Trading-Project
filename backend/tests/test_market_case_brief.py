@@ -77,7 +77,7 @@ def test_frozen_buy_draft_keeps_side_distinct_from_bearish_market_and_sends_join
         assert '草稿方向' in kw['system_prompt'] and '盤面偏向' in kw['system_prompt']
         assert '至少一個' in kw['system_prompt']
         return dict(status='ok',text=json.dumps({'sections':[dict(title='這筆委託評估',
-            text='草稿方向{{draft_side_state}}；盤面偏向{{f5_bias}}是反證。雖同池{{pool_price_count}}筆有效原單平均價格報酬{{pool_mean_return}}%是歷史支持，但案例事件{{hist1_event_state}}仍須核對當時條件。',
+            text='草稿方向{{draft_side_state}}；盤面偏向{{f5_bias}}是反證。雖同池{{pool_price_count}}筆有效原單每盎司平均價差{{pool_mean_move}}美元是歷史支持，但案例事件{{hist1_event_state}}仍須核對當時條件。',
             fact_ids=['draft.risk','f5.trend','history.aggregate','history.case1'])]}))
     monkeypatch.setattr(live,'explain_context',model)
     result=live.respond_context(b['context'],'這筆停損停利如何？',enabled=True,frozen=True)

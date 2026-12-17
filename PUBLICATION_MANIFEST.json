@@ -38,8 +38,8 @@
       "sha256": "b5cc9d7632b69b18a4e21f7d35b7031d4e892efcc59e43690180918a28347a27"
     },
     "API_CONTRACT.md": {
-      "bytes": 92911,
-      "sha256": "f42a6da76b22c3fdc2c1dcc3e888cd2bcc90a3c009e2f26534f50e9bdfb1d479"
+      "bytes": 95476,
+      "sha256": "b6cda2c45d7033b3e5c6636b42007f63c35786a583da5d18794a4db2e6e55342"
     },
     "CLAUDE.md": {
       "bytes": 238,
@@ -58,8 +58,8 @@
       "sha256": "e1ae634b38bf8fddc1de328916f4789749bc337ed6bba465836c89d3f79f5c4c"
     },
     "README.md": {
-      "bytes": 3984,
-      "sha256": "43a4333df6f19745082fa8c1ddf7e48e6044b5fdfc1a8d24e6b499a0ed969614"
+      "bytes": 4752,
+      "sha256": "95cedb4f1afbb099505bcc8fd70bc0c56768d2dbe364627feb73bad6346401c8"
     },
     "TEAM_HANDOFF.md": {
       "bytes": 10521,
@@ -90,16 +90,16 @@
       "sha256": "f65ddb4d2ee5dafb231cb2df9b1d6ad4d79d9eaee55fc2b2678047677c30b29a"
     },
     "backend/app.py": {
-      "bytes": 83022,
-      "sha256": "044c663a80d3211ee97171b167e6ac02151045d4ff7c65e64eb364d1fefa3b38"
+      "bytes": 87977,
+      "sha256": "03f71aae9be8447de2917b3c01ef38017416d832cad10deba184d38ab9fcd561"
     },
     "backend/assistant.py": {
       "bytes": 28902,
       "sha256": "25d5565cef527b337f2a0ea58783bc82bee9e9eedd9fdbd8d8078c6391679503"
     },
     "backend/broker_orders.py": {
-      "bytes": 33533,
-      "sha256": "3938f21f7393435e7817b935b74cbcdbaf58b39a5b6f99136fbe29dbf648f77a"
+      "bytes": 34991,
+      "sha256": "6768b7dee8d3af01abf3cb38c88944ba2f995f47fcc3e487ee6970a6d0f7bbe4"
     },
     "backend/candidate_bars.py": {
       "bytes": 4825,
@@ -122,8 +122,8 @@
       "sha256": "67155f2fab56ab9efe18e15f84b0a0af2453831d3a86a94be1b99e0952086e3e"
     },
     "backend/case_context.py": {
-      "bytes": 14223,
-      "sha256": "ceecb1207b38c032b94357e9f5f708f3b8cdc10a20abac45836f2ef10bede1c4"
+      "bytes": 14466,
+      "sha256": "5c984441e9cd63b7344a1d2fd221dda9cd9a8a24f6c10373f911729e2a46fb7f"
     },
     "backend/case_operations.py": {
       "bytes": 5636,
@@ -142,8 +142,8 @@
       "sha256": "3c96d2a2ae5f12407679e0027b7200f79c2e66e9146ebf7bb23c546e10d9b58f"
     },
     "backend/case_statistics.py": {
-      "bytes": 5094,
-      "sha256": "07fa0f874fc3ae96a13d0a195b0875f816f8f47de2a15ea1a7eb5cafff984c39"
+      "bytes": 4770,
+      "sha256": "beafdd9c3eebc7cb2a340393332abb69004b61d5008f6552d8cd24d39c034aa3"
     },
     "backend/case_vision.py": {
       "bytes": 3006,
@@ -174,8 +174,8 @@
       "sha256": "1ab7effdabff20b8c42511f5e838b0b1ca07099c5b50abc3ecadd636a064cdc4"
     },
     "backend/context_retrieval.py": {
-      "bytes": 13641,
-      "sha256": "93411985181f219897a14c1f97404e3b89a2ba78be96e6ee321c9d2a392fe87c"
+      "bytes": 14246,
+      "sha256": "301aa8c2e15fb5e70b4ff02ea0c41caf682bec05ba67cee3f66471a20f72892f"
     },
     "backend/context_rules.py": {
       "bytes": 5514,
@@ -221,6 +221,10 @@
       "bytes": 15229,
       "sha256": "be32796c0455d4d091ecb6103bbda1aa491e48ef5da480bd87c3fb0b0d42f9a7"
     },
+    "backend/general_assistant.py": {
+      "bytes": 5997,
+      "sha256": "97f0d962fdd3253f868463e69974d98b0fea5e29363a40c058d01161715c7a8a"
+    },
     "backend/history_library.py": {
       "bytes": 14302,
       "sha256": "73b8e78f12c55c907d60209eb4e3543e91ad728b24d9c6614681e668f500697e"
@@ -234,32 +238,32 @@
       "sha256": "38b023516eb342a1cc1793e5ac8cfbd1c5ca076463fa5163ac64a3d39d54c74d"
     },
     "backend/live_assistant.py": {
-      "bytes": 80403,
-      "sha256": "ac5dadadd937d0f7a51072547859ac5ab50e263248c293877b4af970cb521718"
+      "bytes": 84463,
+      "sha256": "0de96d72cb1e38a875735dbd2de30cd7383d05ee2ed1e4ecaea6ac56e7023f09"
     },
     "backend/live_candidate_profile.py": {
       "bytes": 4782,
       "sha256": "cb91cb826140a4aa32d25de47447bb11eeb97a9d10ecad08f9d172860f21960d"
     },
     "backend/live_orders.py": {
-      "bytes": 4520,
-      "sha256": "5e4e8f69cbece10a88cd03f1016fdbe0cd307c9a9de825c27e363e7a61c05c9a"
+      "bytes": 4539,
+      "sha256": "d64010f0dc8b47b25705ced62ea4d60ca5f26cae6ec87c1dd25ffcb80599b82b"
     },
     "backend/live_readonly.py": {
       "bytes": 1025,
       "sha256": "3e1b23a441093e90d5f509d03d26133a12d4b76660f732faab58f084bbb456b2"
     },
     "backend/live_risk.py": {
-      "bytes": 5188,
-      "sha256": "2d12cf84866648e1f6705b62a7ec3e5389aa47de7531bda8b56899e4e65d9420"
+      "bytes": 6717,
+      "sha256": "64e76eebfc2c65165549c7dd8530d15f6fa90e5bbf56fe4848658e0633530d08"
     },
     "backend/live_trade_stream.py": {
       "bytes": 860,
       "sha256": "9519854568920b38b8c664aa45e2aa78087cedad8131be0399eb4aa2066a7a71"
     },
     "backend/macro_assistant.py": {
-      "bytes": 11440,
-      "sha256": "4e44f0be661447eb460596f0ef1802ee5bbbac117c14d1b2f0b2ddd6ec613e66"
+      "bytes": 14459,
+      "sha256": "03f0f825a5ab116993a4bb07b69de71cfc328fd4ef118ce16598388306cf6baa"
     },
     "backend/macro_calendar.py": {
       "bytes": 9490,
@@ -312,6 +316,10 @@
     "backend/personal_rules.py": {
       "bytes": 5373,
       "sha256": "b587552c65f6fb36ea27009233b9beca97f529bc5bf21fba82acf689cbbcdb02"
+    },
+    "backend/pnl_export.py": {
+      "bytes": 18081,
+      "sha256": "c008beff8c003b9e7cdbf4f1f03a46cc633657ecb6dd24348a95ad08d2ee6555"
     },
     "backend/position_facts.py": {
       "bytes": 6394,
@@ -386,20 +394,20 @@
       "sha256": "b6e77723b23a0a3e788d36c0cb3b5ee73b665254a948afe530c29928095bbf66"
     },
     "backend/tests/test_assistant_summary_contract.py": {
-      "bytes": 10298,
-      "sha256": "9cb8192de0c8fc5f76a21267ae4c8b8880c7f1a507d15f354e4bd65a95a2e758"
+      "bytes": 10071,
+      "sha256": "237d1f47216e50cbaf75cd1bf50d1d6538e1f093df1d0a7e366a75d8e7b4ff44"
     },
     "backend/tests/test_assistant_text_tidy.py": {
       "bytes": 2076,
       "sha256": "b7444d559f4957a4edbe7c0be041dee663dec3039bc61095f680c8700a90448b"
     },
     "backend/tests/test_broker_account_view.py": {
-      "bytes": 9088,
-      "sha256": "185e86866f82107ff25a82cc96171dada2f7a482627b3df15fd0d847905da7d5"
+      "bytes": 9847,
+      "sha256": "02939bf5ee24cc1fcf2be6080f9c60305c5620f885b1fb9d3e3b8fcdafd039c8"
     },
     "backend/tests/test_broker_activity.py": {
-      "bytes": 4208,
-      "sha256": "ae2efa7615533586916bee9d6cf3beab17f06a6e4a031e44974909cfc301e7fd"
+      "bytes": 6051,
+      "sha256": "5a5b9ca8a613f26c8cfa78704d3e82316a3012de438bf75f86112ec38f404e71"
     },
     "backend/tests/test_broker_close.py": {
       "bytes": 13147,
@@ -458,24 +466,24 @@
       "sha256": "3c7ba17094bcb9ce7085399e72db1d8f3be55fc21702e16631f085b576568d8e"
     },
     "backend/tests/test_case_statistics.py": {
-      "bytes": 3723,
-      "sha256": "f0b00f06f301f518a0d7992388bee28a9799ea05389bbb2dce76a9ab8819b8aa"
+      "bytes": 3865,
+      "sha256": "eb4571114ea2811dac583928cb06836c18e8d2651b21df666ab7b36b6d55325c"
     },
     "backend/tests/test_chart_navigation.py": {
       "bytes": 2967,
       "sha256": "ad6b039482a5c9e999970ca7db9591b8e334f750bebd0c2629481fa9887a4816"
     },
     "backend/tests/test_chart_reading.py": {
-      "bytes": 15676,
-      "sha256": "6b7c34b89216dcf65c93d48e5ad4cc4ce6de11ade555700a8bbbc168bd0eb320"
+      "bytes": 17217,
+      "sha256": "1f52b3ee7a1bee12a13b2946eb7dfb6eece7daf76888059f52f04abccfe34975"
     },
     "backend/tests/test_claude_code.py": {
       "bytes": 7308,
       "sha256": "69e53669b65dc765bdce1c1a4feb4f483a56d5e711806ca03631cef87718b779"
     },
     "backend/tests/test_close_legs.py": {
-      "bytes": 5538,
-      "sha256": "790da2e876ebd4f4868ef5334d2bd8eb187437d94a8f77e00856bc9fc7b53b72"
+      "bytes": 6819,
+      "sha256": "a82ad5af0013e7fdb890ad3da1ce234ee8169824862c0f8c734456a270590a5b"
     },
     "backend/tests/test_codex_local.py": {
       "bytes": 6162,
@@ -549,6 +557,10 @@
       "bytes": 8225,
       "sha256": "cf54a45a98b4a5b4d4036540ea2c0606a0d99438b05f4692a8993ad3ba221e72"
     },
+    "backend/tests/test_general_assistant.py": {
+      "bytes": 3504,
+      "sha256": "bd04dd2dd63a7d28223cf6975a8d9b94ab449f8c57da3bdaa55cd433fd569876"
+    },
     "backend/tests/test_groq_configuration.py": {
       "bytes": 4648,
       "sha256": "da01e9ee1d587e356975aa371df25b653bdc2ec897047d96c751b9bc01d98027"
@@ -614,8 +626,8 @@
       "sha256": "0536f168157b36406a5ce8f8143202e2ae0931f46917242a40d903cc30ead97b"
     },
     "backend/tests/test_live_risk.py": {
-      "bytes": 3803,
-      "sha256": "a0f5f781c4ff2c3f7e1ed07dc5f697154d865beefdfbaa23ab9611cb1989561a"
+      "bytes": 5748,
+      "sha256": "6bfdfd33ba9237f1dbd71b322154699c50f21b6e3c80264869ea56f06d0673d6"
     },
     "backend/tests/test_live_trade_config.py": {
       "bytes": 1324,
@@ -650,8 +662,8 @@
       "sha256": "2c248956bd6ba4f284cc100d7ad24f90a0a61ea86bfeb41337de741f0db3f470"
     },
     "backend/tests/test_macro_assistant.py": {
-      "bytes": 5896,
-      "sha256": "48b1f36516042d9db8162e1de1f304ddacaaef385f1c3d3472fd7cfd7b30112a"
+      "bytes": 7542,
+      "sha256": "0df53e344124038c17331422a02b39f36c368aa388d2d46c71ee45c2f2d76a2f"
     },
     "backend/tests/test_macro_calendar.py": {
       "bytes": 4398,
@@ -674,8 +686,8 @@
       "sha256": "1597f6cd73e4c5c59e1995d856e674badbfb5a9cfcc059a7fc464f63581feaa7"
     },
     "backend/tests/test_market_case_brief.py": {
-      "bytes": 7327,
-      "sha256": "4b7aae2950c56f7f0fa6c95ef21da53751f05d8f87aca83fed3796fe1bf68bdd"
+      "bytes": 7456,
+      "sha256": "a2d8f6099bee8d9a76d0abfd65b788d034b84a163fd1cd34f99bfd2647ca6abb"
     },
     "backend/tests/test_market_reading.py": {
       "bytes": 2853,
@@ -720,6 +732,10 @@
     "backend/tests/test_personal_rules.py": {
       "bytes": 3764,
       "sha256": "3593c855e97bb6a05cacda7c7341cd00d08190590cdc7cb855027e7430e6ee7f"
+    },
+    "backend/tests/test_pnl_export.py": {
+      "bytes": 13642,
+      "sha256": "c33db81aeb0e37909b7614f92a1fe8ce58e367281d85f67717e7294f9496ee53"
     },
     "backend/tests/test_position_command_payloads.py": {
       "bytes": 4521,
@@ -786,8 +802,8 @@
       "sha256": "a2aae513f165ec8bf3b82915abb785c7f54a2899ef593c586ac4abfb9e215a3b"
     },
     "backend/tests/test_tick_context.py": {
-      "bytes": 5420,
-      "sha256": "849d3c5822cf1dba2c3ee0641b424c2cac9f00f035f399a8635dc29581e3eed4"
+      "bytes": 7486,
+      "sha256": "2b52d0b32e0b174020b8b120236f9eb281a1c03fa265c8fbcbf63ad964e76f94"
     },
     "backend/tests/test_tick_volume.py": {
       "bytes": 3629,
@@ -874,8 +890,12 @@
       "sha256": "4526ceb751fee10d804791d364acc962b75d2e51b6b3a7366effc7849091ae53"
     },
     "backend/web_research.py": {
-      "bytes": 6753,
-      "sha256": "422b1f5f8b40b358f49fc21230429eb5bf05389dea54651f3ad6176909e4ac52"
+      "bytes": 6734,
+      "sha256": "6bbf4a2ed170fb2ad9736540f7d08874c3e78185c76b8fecfdde1dba5bf10ea3"
+    },
+    "backend/xlsx_export.py": {
+      "bytes": 5569,
+      "sha256": "16675db7c8c05323839e9441be2c593e90f706869fcab2d54bf6e74d5a729dd4"
     },
     "ctrader.env.example": {
       "bytes": 182,
@@ -1042,8 +1062,8 @@
       "sha256": "64d124fc68ae85fc8c6387c4b6b0012e48d30fc67a67a337ea48bbf3107d7c28"
     },
     "frontend/src/App.tsx": {
-      "bytes": 63641,
-      "sha256": "7a4feea9a43a29a174841c1abee8f9d266ef7f09613652765c0e314ffc0c4aa7"
+      "bytes": 65935,
+      "sha256": "367960642fc8515cb076a2f3826eae9ead29b8c36c0d6de04f67cb4cea10cf80"
     },
     "frontend/src/ArchivedConversationReply.tsx": {
       "bytes": 2056,
@@ -1054,16 +1074,16 @@
       "sha256": "1549c9920873ebeb575988ce2883b93483088b96521e6726fb5975584f4442f1"
     },
     "frontend/src/BrokerAccountPanel.tsx": {
-      "bytes": 12439,
-      "sha256": "73cca3e7336bd8dfb0ff81b703c829647fa920c051e99dcaec03ab60f0890ad3"
+      "bytes": 12935,
+      "sha256": "7c25e1edaf99d4fcd50645f39a0a4dee85304bd1121b718b0f2997df34714407"
     },
     "frontend/src/BrokerClosePanel.tsx": {
       "bytes": 14572,
       "sha256": "cd4dafede1eb8b5001abb75b0e1a01e6a5e0e36287c4a0253e2550818dbf8e44"
     },
     "frontend/src/BrokerOrderPanel.tsx": {
-      "bytes": 7350,
-      "sha256": "698c0d11e84dc549014ccd4a1521ebabb9ef70d2e8adbf0c52ac8414b621bad5"
+      "bytes": 7398,
+      "sha256": "1d04f27caa87eb95eb42b6303387f6a573fd4558b9626a7ed98099b41a31db3c"
     },
     "frontend/src/BrokerPendingCancel.tsx": {
       "bytes": 5236,
@@ -1074,8 +1094,8 @@
       "sha256": "d3284c87aa52d040ae8e559ba370a772e75fdc12b1760bfed0c77cd4c9397674"
     },
     "frontend/src/CaseComparison.tsx": {
-      "bytes": 4096,
-      "sha256": "8b77950c82f7db2e029e610ce01920f6471fb6848c7c2dc62240f7174351b471"
+      "bytes": 4302,
+      "sha256": "0e8835aa2ba7b9f73b495debf8b6966dfa6ac7c9f7e0239739b2a0ffaa0d936b"
     },
     "frontend/src/CaseComparisonCharts.tsx": {
       "bytes": 12528,
@@ -1090,8 +1110,8 @@
       "sha256": "59ca8337023fa2b11f8cafa09956a7394b1d4e0e5e76fb963cdeff6760cfbe08"
     },
     "frontend/src/CasePerformance.tsx": {
-      "bytes": 2276,
-      "sha256": "3e9e96bd2a6e193783d3cf6792eeee39c0423ddf5476e03bbaba22966291b9f0"
+      "bytes": 2184,
+      "sha256": "80c9386eb28be3c0c3fd551434bd35120f9dc10861eaabe70669a6a8bfcd97a5"
     },
     "frontend/src/CaseReviewPanel.tsx": {
       "bytes": 4548,
@@ -1134,20 +1154,20 @@
       "sha256": "aa7cca226b95e5a17f18d5614e0989007079b86f256b1948e8900bb92e1b483b"
     },
     "frontend/src/ConversationOrderReview.tsx": {
-      "bytes": 10628,
-      "sha256": "43010ceee42360d6a073730a6a59d1272a834b803f3c56f61adcd9f4af86f52e"
+      "bytes": 10759,
+      "sha256": "96cd553d3d57d8900c8589fab8c6c02c50d9476f931c6271e61f5ecf753127ba"
     },
     "frontend/src/ConversationReply.tsx": {
-      "bytes": 11215,
-      "sha256": "eaf9387714251f0662d661295a09482820535ec870909536c37f3ed5c19d9d77"
+      "bytes": 11303,
+      "sha256": "eaf4dfe3b1e1dbc15bb04a53fbb95c294e9439e560c958f16b76f2d0935a7f44"
     },
     "frontend/src/ConversationResize.tsx": {
       "bytes": 2619,
       "sha256": "ded931de6c944fffbc992ba62ec8464ad16a61b94cb4bbac19d426f6ab3184c7"
     },
     "frontend/src/ConversationWorkspace.tsx": {
-      "bytes": 39893,
-      "sha256": "913ba9fe131fef25a8ab1fa41e4f6ab80bd007ab7e677213308493fbdb44a8fd"
+      "bytes": 40543,
+      "sha256": "39a428c4bda5375c34ab28c054747a9922f074d97ffded162094d26389bc2aaf"
     },
     "frontend/src/DeskAccountTray.tsx": {
       "bytes": 5156,
@@ -1229,6 +1249,10 @@
       "bytes": 6059,
       "sha256": "78e5154b8f044d33750914c8b443d86aaca4b2cfb0e8e12554a6e9a69c83ccdd"
     },
+    "frontend/src/PnlExportPanel.tsx": {
+      "bytes": 3402,
+      "sha256": "ab70b62f04a85b616c457ad7bf88224bd813dbe17c24bf8c534a0e4c2dfe1c9e"
+    },
     "frontend/src/PublicTicker.tsx": {
       "bytes": 1216,
       "sha256": "b67314f3b253a3361c2ac66a3a8e4b41d2279d6c59132206931f2bc02c758702"
@@ -1293,6 +1317,10 @@
       "bytes": 3727,
       "sha256": "16202ac50e6fec8ce20335a4b50d91c676639e52329fc69565dfc34d558e19df"
     },
+    "frontend/src/accountDisplay.ts": {
+      "bytes": 1153,
+      "sha256": "5854e51298b36632b399c5365300cd4047f23a79ecab72452f31e4bf2dbd074d"
+    },
     "frontend/src/agentSummary.ts": {
       "bytes": 1532,
       "sha256": "2aafa4af060ffcb12e01f571108237004c8a52986f36fe23b675038ff8cfefe6"
@@ -1314,8 +1342,12 @@
       "sha256": "53984bd6980196a86a377462f3dbffa7b794a964303a3bb97dee5a6aa65740a2"
     },
     "frontend/src/brokerActivity.ts": {
-      "bytes": 2201,
-      "sha256": "d94a6890f0ee4ec47b889f065855faacf95e999c5ea6c9de71ef0706fb7680e6"
+      "bytes": 2248,
+      "sha256": "a30aabd4fb83d3e7a904ba2a790c63c71c8e07e584391e4b74c773279307fcfe"
+    },
+    "frontend/src/brokerErrors.ts": {
+      "bytes": 824,
+      "sha256": "202a8ac53755ddcbdc65fa4bf5fd772201c2bb810a1552af3e8817b247070d2b"
     },
     "frontend/src/caseComparisonData.ts": {
       "bytes": 2269,
@@ -1422,8 +1454,8 @@
       "sha256": "cac610102bb051db4ae971dab7ba55612b8f5cfa3eac17ec1b34fd22b80c44d6"
     },
     "frontend/src/experience/AgentDesk.tsx": {
-      "bytes": 10231,
-      "sha256": "0a9f4e432b9a6a621e0a99667e3382c0108eeacb597b2528bb493560817cf832"
+      "bytes": 10745,
+      "sha256": "8aaf87d7610c15cf3c6ca9f8c44ad41392a6a889d5528d23c7141c83eb135cb6"
     },
     "frontend/src/experience/AgentDrawer.tsx": {
       "bytes": 2785,
@@ -1442,8 +1474,8 @@
       "sha256": "eae9d8b11476eb7e900d90151b594f34b105ec3247c68d5cb4f3a592c2c4593c"
     },
     "frontend/src/experience/agent.css": {
-      "bytes": 52469,
-      "sha256": "b3c53bc1b61714db8fb76901bae014aae15cf076e9177a592ba033d8c737ffd0"
+      "bytes": 52508,
+      "sha256": "f6a8585739f615562198600e8d1962c0e15cd896b95f58d28d545a079fa71713"
     },
     "frontend/src/experience/experience.css": {
       "bytes": 15142,
@@ -1460,6 +1492,10 @@
     "frontend/src/experience/platform.ts": {
       "bytes": 264,
       "sha256": "a32f58df7b9edc4d0140266120f3988a06d7c891251c2f4b40c99cf63cc1be52"
+    },
+    "frontend/src/generalChat.ts": {
+      "bytes": 1200,
+      "sha256": "739c67c39a7517df34196b06535fc849eb059762df1c98e80269dabaed326965"
     },
     "frontend/src/groqProxy.ts": {
       "bytes": 1781,
@@ -1490,12 +1526,16 @@
       "sha256": "adc4c8d72456407af2004e465877523a0a85d42817c3efc30092731a8cf4d8d7"
     },
     "frontend/src/modelSettings.ts": {
-      "bytes": 2551,
-      "sha256": "061b0300706b90f03c5d6eea5533834e371d62b3de19bc5320dcba505815f15e"
+      "bytes": 2667,
+      "sha256": "3ae91f02cb621e2c3b8a7745f3088b5bf4c3c808d186e1718eb36afd2a0e9f92"
     },
     "frontend/src/personalRules.ts": {
       "bytes": 8866,
       "sha256": "c41d9d14b627d9522720a9198680f0bbe7c1e9e63bcdfa797c687f37da16b8ad"
+    },
+    "frontend/src/pnlExport.ts": {
+      "bytes": 3182,
+      "sha256": "0c60c5555579abd235da407a90f76ada54da8d6e9f2101bae041f9f42f5d94eb"
     },
     "frontend/src/productDesk.css": {
       "bytes": 15807,
@@ -1534,8 +1574,8 @@
       "sha256": "a7b5772de2e530d0e723a33b4a29a5741572891c9df8e8f7b287d6cd2832c96f"
     },
     "frontend/src/types.ts": {
-      "bytes": 7692,
-      "sha256": "60cd5d89e2476aa6bcd673666df476e17c3e9dbd15548a922fb8593f7fcf111b"
+      "bytes": 7766,
+      "sha256": "802b9354f41e6864115b4de3ce50c37b0ed42fdb1bf390be99a0de0c5f7a386d"
     },
     "frontend/src/useLiveCandles.ts": {
       "bytes": 1993,
@@ -1546,12 +1586,16 @@
       "sha256": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5"
     },
     "frontend/src/workspaceRefresh.css": {
-      "bytes": 21730,
-      "sha256": "d1c2d8db72c6000c627b80119e193009d5a10c24aa7866908a22b4a0fff11236"
+      "bytes": 22471,
+      "sha256": "fd3e279f23abd3075008644b2e892bb0969726d08c62fb55e4fc6f4ee6a9f46b"
     },
     "frontend/tests/account-actions.test.ts": {
       "bytes": 7419,
       "sha256": "15ba8c85bcf7543c6bf9c179e6defbfa2265453df049bd25351d05264efe0afa"
+    },
+    "frontend/tests/account-display.test.ts": {
+      "bytes": 1083,
+      "sha256": "16f552063f7b2161f949bd3a923110652c55fcb2369efd6b69c2dc2f931a4251"
     },
     "frontend/tests/account-scenario.test.ts": {
       "bytes": 2476,
@@ -1562,8 +1606,8 @@
       "sha256": "8e291c7c5c1cca14cc747d7db062b02662c651a79d233c0837864e05955817c6"
     },
     "frontend/tests/agent-plan-summary.test.ts": {
-      "bytes": 4373,
-      "sha256": "c257af3a83d8dc196656d342511e082944c95e6e4b7d455aa4f746c7e20274be"
+      "bytes": 4375,
+      "sha256": "95ecf1456ee9eabcf8deca70db488da710cf80b07a8784aab5addabbf78574ab"
     },
     "frontend/tests/analysis-chart.test.ts": {
       "bytes": 567,
@@ -1588,6 +1632,14 @@
     "frontend/tests/broker-close.test.ts": {
       "bytes": 5115,
       "sha256": "7e9de4740ab117232197d27307b581a2a11bb3cc8fa2fe9cc94f179f397e069f"
+    },
+    "frontend/tests/broker-errors.test.ts": {
+      "bytes": 558,
+      "sha256": "47fcf146692039667a1e584db1b3dcc909f7d240dda25d2af977adc67b203b03"
+    },
+    "frontend/tests/broker-reset-point.test.ts": {
+      "bytes": 893,
+      "sha256": "daf59b3e42be5f496e785c63ee217ccf21b03199bba0f9b9123444442c6eaa4a"
     },
     "frontend/tests/case-comparison-fusion.test.ts": {
       "bytes": 7047,
@@ -1689,6 +1741,10 @@
       "bytes": 1347,
       "sha256": "545cbc3645ad4bcb4b6429fa5b8cfb13f77441ec8d0de7851dffa360c5f1f721"
     },
+    "frontend/tests/general-chat.test.ts": {
+      "bytes": 1690,
+      "sha256": "6732a0d3339c932aea3b944a7fe442a5c16c76fd5a42c7415a9511d39e44efb3"
+    },
     "frontend/tests/historicalCases.test.ts": {
       "bytes": 3384,
       "sha256": "5ddb40b25c6ac2397c9420186987c6482c156e5a04bd0b9ba3476bbee26620f6"
@@ -1730,8 +1786,8 @@
       "sha256": "f5d53219c9bde22c263d0f3207f7cc3905bfa3bc8b0913c8e84f363e8d1125b0"
     },
     "frontend/tests/model-settings.test.ts": {
-      "bytes": 2304,
-      "sha256": "cb3b7e254bae6c7113e5f923b96e1e616605eb92094caf16be1713a39b1c2570"
+      "bytes": 2332,
+      "sha256": "5ebe1f566b511b0474237361b03e9ec18cbc6148a1b35689ea48809124c287b8"
     },
     "frontend/tests/order-assessment.test.ts": {
       "bytes": 2544,
@@ -1752,6 +1808,10 @@
     "frontend/tests/pinned-markers-and-chart-reading.test.ts": {
       "bytes": 4929,
       "sha256": "c7b78ed9cc5882e4b0650a634d38e0b637231ce53e775a46886093fc5ed9f5c0"
+    },
+    "frontend/tests/pnl-export.test.ts": {
+      "bytes": 2970,
+      "sha256": "196f0fa1a65165401dffdbf3bba733fc777e49819ca9aba1704f8f64297b3ada"
     },
     "frontend/tests/product-desk-ui.test.ts": {
       "bytes": 3125,
@@ -2118,8 +2178,8 @@
       "sha256": "8de5cfb4080892b3224d255790deab083a68eb42b4a3ff9fc4d4db50986f8018"
     },
     "scripts/ctrader_account_payloads.py": {
-      "bytes": 8291,
-      "sha256": "adb754bb9e03a5974d6a9bfcdf8d6cff6b9cd81563d0007a9e3776d354e430d5"
+      "bytes": 8392,
+      "sha256": "451af5ef43a50d7872dacabf2011f63e5d8d3731007ae7a5aef3288f1fae1f54"
     },
     "scripts/data_bundle.py": {
       "bytes": 10647,
@@ -2158,8 +2218,8 @@
       "sha256": "bf9a359922dcabb3d1ec0630e631109462714e0331c4fde10b9fa8b6ac1ac23e"
     },
     "scripts/local_app.py": {
-      "bytes": 7700,
-      "sha256": "90f995b20e65a612b24bfe5ae8986c55c53617df29e62301f95715b7d237fe23"
+      "bytes": 7726,
+      "sha256": "ffdd6158e5c8f758bc921cb73afb0d054f8a34a0f6c93b20f4b3c2405d7ec45a"
     },
     "scripts/package_local.py": {
       "bytes": 4352,

@@ -53,8 +53,10 @@ def test_live_open_checks_stop_loss_gross_lots_and_broker_margin():
     assert result['gross_after_lot'] == '0.10'
     assert result['broker_margin_usd'] == '850.00'
     row = draft(); row['sl'] = '2470.20'
-    with pytest.raises(DomainError, match='單筆停損'):
+    with pytest.raises(DomainError, match='單筆停損') as caught:
         check_live_open(snapshot(), row, limits(), margin())
+    # The rejection names the loss, the cap and the farthest allowed stop distance.
+    assert '300.00' in str(caught.value) and '200' in str(caught.value) and '20.00' in str(caught.value)
     # No local gross-lots cap since 2026-11-13: existing exposure only shows in the result.
     state = snapshot(); state['account']['pending_orders'] = [{'volume_units': '50', 'limit_price': '2500', 'sl': '2490'}]
     state['account']['all_pending_orders_count'] = 1
@@ -83,3 +85,35 @@ def test_live_open_fails_closed_on_malformed_quote_age():
         state['quote']['age_seconds'] = age
         with pytest.raises(DomainError, match='報價'):
             check_live_open(state, draft(), limits(), margin())
+
+
+def _holding(side, used_margin='72.30'):
+    state = snapshot()
+    state['account'].update(equity='84.10', all_positions_count=1, positions=[
+        {'id': '1', 'side': side, 'volume_units': '2.00', 'entry': '2500.00', 'sl': '2510.00', 'used_margin': used_margin}])
+    return state
+
+
+def _small(side='SELL'):
+    row = draft()
+    row.update(side=side, lot='0.02', volume_cents=200, price='2500.00', sl='2508.00' if side == 'SELL' else '2492.00')
+    return row
+
+
+def test_live_open_requires_free_margin_after_existing_positions():
+    # 2026-11-24 LIVE: equity 84.10 already used 72.30; a second 0.02 SELL needing 72.40
+    # passed the equity-only check and cTrader rejected it with NOT_ENOUGH_MONEY.
+    need = {'status': 'AVAILABLE', 'currency': 'USD', 'buy': '72.40', 'sell': '72.40'}
+    with pytest.raises(DomainError, match='可用保證金') as caught:
+        check_live_open(_holding('SELL'), _small('SELL'), limits(), need)
+    assert caught.value.status == 409 and '11.80' in str(caught.value)
+    state = _holding('SELL'); state['account']['equity'] = '200'
+    assert check_live_open(state, _small('SELL'), limits(), need)['free_margin_usd'] == '127.70'
+
+
+def test_free_margin_rule_leaves_opposite_side_to_broker_and_fails_closed_on_missing_margin():
+    need = {'status': 'AVAILABLE', 'currency': 'USD', 'buy': '72.40', 'sell': '72.40'}
+    # A hedge may not add margin under cTrader's hedged-margin modes: keep the equity rule.
+    assert check_live_open(_holding('SELL'), _small('BUY'), limits(), need)['broker_margin_usd'] == '72.40'
+    with pytest.raises(DomainError, match='已用保證金'):
+        check_live_open(_holding('SELL', used_margin=None), _small('SELL'), limits(), need)

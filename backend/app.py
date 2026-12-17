@@ -52,6 +52,7 @@ from .position_facts import position_facts
 from .macro_data import MacroData,wants_data
 from .macro_calendar import MacroCalendar
 from .macro_assistant import answer as gold_answer,augment_bundle,select_context
+from .general_assistant import answer as general_answer
 from .macro_knowledge import question_kind
 import os
 import time as timing
@@ -462,6 +463,63 @@ def broker_demo_activity(request: Request,limit:int=100,offset:int=0):
                         headers={'Cache-Control':'no-store'})
 
 
+def _pnl_export(snapshot,environment,fmt,*,since=None,until=None,date_from=None,date_to=None,side=None,result=None):
+    """Closed-trade P&L from broker close deals, filtered by Taipei dates, side and result.
+
+    The owner's reset point (GOLD_ACTIVITY_SINCE_UTC) is a hard floor: nothing before the 100 USD start is ever exported
+    (owner 2026-11-23); without it every available record can be exported.
+    """
+    from datetime import timedelta
+    from .broker_orders import activity_reset_point
+    from .pnl_export import TAIPEI, closed_trades, taipei_day_range, to_csv, to_xlsx
+    def moment(value,name):
+        parsed=datetime.fromisoformat(value.replace('Z','+00:00'))
+        if parsed.tzinfo is None:raise ValueError(f'{name} 須帶時區')
+        return parsed.astimezone(timezone.utc)
+    try:
+        start,end=taipei_day_range(date_from,date_to)
+        if since:start=max(start,moment(since,'since')) if start else moment(since,'since')
+        if until:end=min(end,moment(until,'until')) if end else moment(until,'until')
+    except ValueError as exc:
+        return JSONResponse(status_code=422,content={'detail':f'日期格式錯誤：{exc}；日期請用 YYYY-MM-DD，時間請用含時區的 ISO 格式'})
+    floor=activity_reset_point()
+    if floor and (start is None or start<floor):start=floor
+    history=(snapshot.get('history') or {}).get('broker_deals') or {}
+    rows,summary=closed_trades(history.get('items') or [],source=f'ctrader_{environment}_xauusd',since=start,until=end,
+                               side=side,result=result,account=snapshot.get('account'))
+    summary.update(history_status=history.get('status','LOADING'),history_has_more=bool(history.get('has_more')),
+                   reset_floor_utc=floor.isoformat() if floor else None)
+    if fmt in ('csv','xlsx'):
+        day=lambda value:value.astimezone(TAIPEI).strftime('%Y%m%d')
+        span=f"{day(start) if start else 'all'}-{day(end-timedelta(seconds=1)) if end else datetime.now(TAIPEI).strftime('%Y%m%d')}"
+        name=f'gold-desk-{environment}-pnl-{span}.{fmt}'
+        body,media=(to_csv(rows,summary).encode('utf-8'),'text/csv; charset=utf-8') if fmt=='csv' else             (to_xlsx(rows,summary),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        return Response(content=body,media_type=media,headers={'Content-Disposition':f'attachment; filename="{name}"','Cache-Control':'no-store'})
+    return JSONResponse(content=dict(summary=summary,rows=rows),headers={'Cache-Control':'no-store'})
+
+
+@app.get('/api/broker/pnl-export')
+def broker_pnl_export(request:Request,format:Literal['csv','json','xlsx']='csv',since:str|None=None,until:str|None=None,
+                      date_from:str|None=None,date_to:str|None=None,side:Literal['BUY','SELL']|None=None,
+                      result:Literal['WIN','LOSS']|None=None):
+    if not _local_broker_access(request):
+        return JSONResponse(status_code=403,content={'detail':'DEMO 損益僅供本機匯出'})
+    return _pnl_export(demo_market_stream.activity_snapshot(),'demo',format,since=since,until=until,date_from=date_from,
+                       date_to=date_to,side=side,result=result)
+
+
+@app.get('/api/live/pnl-export')
+def live_pnl_export(request:Request,format:Literal['csv','json','xlsx']='csv',since:str|None=None,until:str|None=None,
+                    date_from:str|None=None,date_to:str|None=None,side:Literal['BUY','SELL']|None=None,
+                    result:Literal['WIN','LOSS']|None=None):
+    if not _local_broker_access(request):
+        return JSONResponse(status_code=403,content={'detail':'LIVE 損益僅供本機匯出'})
+    snapshot=live_trade_stream.activity_snapshot()
+    if snapshot.get('connection_status')!='CONNECTED':snapshot=live_readonly_stream.activity_snapshot()
+    return _pnl_export(snapshot,'live',format,since=since,until=until,date_from=date_from,date_to=date_to,
+                       side=side,result=result)
+
+
 @app.get('/api/broker/bars')
 def broker_demo_bars(request: Request, interval: Literal['5m', '15m', '1h'] = '5m'):
     if not _local_broker_access(request):
@@ -532,7 +590,10 @@ def _live_retrieval(snapshot: dict, side: str, method: str = CONTEXT_METHOD) -> 
         unavailable=context_unavailable if method==CONTEXT_METHOD else dual_unavailable if method==DUAL_METHOD else candidate_unavailable
         result = unavailable(query.get('reason', 'QUERY_UNAVAILABLE'))
     else:
-        if method==CONTEXT_METHOD:
+        if method==CONTEXT_METHOD and snapshot.get('environment')=='live':
+            # Native tick references were captured from the DEMO feed; LIVE skips that one check.
+            query['tick_volume']=dict(status='SKIPPED',reason='LIVE_SOURCE_DIFFERS')
+        elif method==CONTEXT_METHOD:
             query['tick_volume']=tick_frame((snapshot.get('bars') or {}).get('5m',[]),query['as_of'],snapshot.get('tick_volume_source_key'))
         with engine.lock:
             result = engine.cases.retrieve(side, 'FIRST', Decimal('0.10'), query['as_of'],
@@ -1289,6 +1350,14 @@ def _answer_market_chat(snapshot,body):
 def macro_events(request:Request,days:int=Query(default=60,ge=1,le=60)):
     if not _local_broker_access(request):return JSONResponse(status_code=403,content={'detail':'事件查詢僅供本機使用'})
     return JSONResponse(content=select_context(macro_calendar.snapshot(refresh=True,days=days),'接下來重大事件'),headers={'Cache-Control':'no-store'})
+
+
+@app.post('/api/assistant/general-chat')
+def general_chat(request:Request,body:GoldChatInput):
+    """Gold-trading conversation without market data; off-topic questions are declined by the prompt."""
+    if not _local_broker_access(request):return JSONResponse(status_code=403,content={'detail':'黃金交易對話僅供本機使用'})
+    reply=general_answer(body.message,enabled=body.llm_enabled,conversation_id=body.conversation_id,conversation=[r.model_dump() for r in body.conversation],**_model_options(body))
+    return JSONResponse(content=_save_analysis_reply(reply),headers={'Cache-Control':'no-store'})
 
 
 @app.post('/api/assistant/gold-chat')

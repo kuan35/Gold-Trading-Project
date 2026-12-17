@@ -23,7 +23,7 @@ import {archiveTurn} from './conversationArchive';
 import ArchivedConversationReply from './ArchivedConversationReply';
 import {ConversationSessions,normalizeArchivedChart,type ArchivedChart} from './analysisHistory';
 import {persistConversationDeletion} from './deskConversations';
-import {goldQuestionKind,requestsMacroContext} from './macroEventModel';
+import {goldQuestionKind,requestsMacroContext} from './macroEventModel';import {generalQuestion,curatedGoldKnowledge} from './generalChat';
 import {DeskRail,DeskMarketHeader,DeskIcon} from './DeskChrome';
 import DeskAccountTray from './DeskAccountTray';
 import AssistantControl,{useAssistantSettings} from './AssistantControl';
@@ -183,9 +183,16 @@ export default function ConversationWorkspace({market,light,visible,onHistory,on
     await requestAnalysis(question,initialInput.side??initialSide,'COMPARE');
     return;
    }
-   if(!intentMode&&goldQuestionKind(question)){
+   const goldKind=intentMode?null:goldQuestionKind(question);
+   const generalGold=goldKind==='knowledge'&&!curatedGoldKnowledge(question);
+   if(goldKind&&!generalGold){
     if(import.meta.env.MODE==='pages'){receive({error:'黃金知識與事件工具需啟動本機後端。'});return;}
     const reply=await post<MarketReply>('/assistant/gold-chat',{message:question,llm_enabled:true,...selectedOptions,conversation_id:threadId,conversation:buildDialogueMemory(turns,threadId)});
+    receive({reply});return;
+   }
+   if(!intentMode&&(generalGold||generalQuestion(question))){
+    if(import.meta.env.MODE==='pages'){receive({error:'黃金交易助手需啟動本機後端。'});return;}
+    const reply=await post<MarketReply>('/assistant/general-chat',{message:question,llm_enabled:true,...selectedOptions,conversation_id:threadId,conversation:buildDialogueMemory(turns,threadId)});
     receive({reply});return;
    }
    const interpretation=await post<Interpretation>('/assistant/interpret',{message:question,draft:initialInput,analysis_side:forcedSide??initialSide,input_revision:sentRevision});
@@ -315,7 +322,7 @@ export default function ConversationWorkspace({market,light,visible,onHistory,on
     <AgentDrawer resizer={<ConversationResize axis="width" value={chatShare} target={grid} onChange={setChatShare}/>} open={drawer&&visible} tab={drawerTab} onTab={tab=>{if(tab==='records')setToolsTab('plans');setDrawerTab(tab);}} onClose={()=>setDrawer(false)} light={light} market={market} environment={environment}
      draft={{...input,entry_price:input.order_type==='LIMIT'?input.limit_price:input.side==='BUY'?market?.quote.ask:market?.quote.bid,digits:market?.symbol?.digits??2,disabled:locked||market?.quote.status!=='CURRENT'||(market?.quote.age_seconds??Infinity)>5,onPatch:edit}}
      tools={<TradingToolsPanel environment={environment} active={drawer&&visible&&drawerTab==='records'} initialTab={toolsTab} market={market} conversationId={threadId} light={light} onOpenThread={openPlanThread}/>}
-     order={<><h2 className="ag-ticket-title">準備中委託 <small>cTrader {environment.toUpperCase()}</small></h2>{environment==='live'&&<p className="ag-live-warning" role="status">LIVE 為真實資金；新單必填停損。帳戶淨值 {market?.account?.equity??'未取得'} {market?.account?.currency??''}、槓桿 {market?.account?.account_leverage?`1:${market.account.account_leverage}`:'未確認'}；目前需有正數 USD 淨值、交易權限與本機風險上限才能核對。最後仍由你手動確認。</p>}<SharedTicket environment={environment} preview={ticketPreview} id="side-ticket" value={input} onPatch={edit} disabled={locked||checking||clearing} riskBudget={riskBudget} onRiskBudgetChange={changeRiskBudget}/><details className="ticket-plan-note"><summary>這筆交易的理由</summary><textarea aria-label="交易計畫理由" rows={2} maxLength={2000} value={planNote} disabled={locked||checking||clearing} onChange={e=>setPlanNote(e.target.value)} placeholder="選填；空白時保存最近一次討論問題"/><small>檢查委託時保存當時草稿與分析{environment==='live'?'，只存入 LIVE 帳戶的計畫':''}。</small></details><Rq3Prior id="side-rq3" value={prior} onChange={setPrior} disabled={locked||checking||clearing}/><TicketCheckAction environment={environment} id="side-ticket-check" ready={ready} checking={checking||clearing} locked={locked} missing={missing} error={errorOrigin==='side'?error:undefined} onCheck={()=>void check('side')}/>{cancelAction('side')}{reviewOrigin==='side'&&orderReview}<p className="fine">先檢查，再核對本筆委託與風險。</p></>}/>
+     order={<><h2 className="ag-ticket-title">準備中委託 <small>cTrader {environment.toUpperCase()}</small></h2>{environment==='live'&&<p className="ag-live-warning" role="status">LIVE 為真實資金；新單必填停損。帳戶淨值 {market?.account?.equity??(market?.account?.status==='CURRENT'?'更新中':'未取得')} {market?.account?.currency??''}、槓桿 {market?.account?.account_leverage?`1:${market.account.account_leverage}`:'未確認'}；目前需有正數 USD 淨值、交易權限與本機風險上限才能核對。最後仍由你手動確認。</p>}<SharedTicket environment={environment} preview={ticketPreview} id="side-ticket" value={input} onPatch={edit} disabled={locked||checking||clearing} riskBudget={riskBudget} onRiskBudgetChange={changeRiskBudget}/><details className="ticket-plan-note"><summary>這筆交易的理由</summary><textarea aria-label="交易計畫理由" rows={2} maxLength={2000} value={planNote} disabled={locked||checking||clearing} onChange={e=>setPlanNote(e.target.value)} placeholder="選填；空白時保存最近一次討論問題"/><small>檢查委託時保存當時草稿與分析{environment==='live'?'，只存入 LIVE 帳戶的計畫':''}。</small></details><Rq3Prior id="side-rq3" value={prior} onChange={setPrior} disabled={locked||checking||clearing}/><TicketCheckAction environment={environment} id="side-ticket-check" ready={ready} checking={checking||clearing} locked={locked} missing={missing} error={errorOrigin==='side'?error:undefined} onCheck={()=>void check('side')}/>{cancelAction('side')}{reviewOrigin==='side'&&orderReview}<p className="fine">先檢查，再核對本筆委託與風險。</p></>}/>
    </div>
   </div>
   <dialog ref={historyDialog} className="ag-history-dialog" aria-labelledby="ag-history-heading"><header><h2 id="ag-history-heading">對話紀錄</h2><button type="button" aria-label="關閉對話紀錄" onClick={()=>historyDialog.current?.close()}>×</button></header><div className="pd-history">{archive.items.length?archive.items.map(entry=><div className="pd-history-entry" key={entry.id}><button className="pd-history-open" type="button" disabled={checking||locked} aria-pressed={entry.id===threadId} onClick={()=>{openThread(entry);historyDialog.current?.close();}}>{entry.title}<small>{new Date(entry.updatedAt).toLocaleString('zh-TW')}</small></button><ConversationHistoryActions entry={entry} busy={checking||locked} onRename={(id,title)=>setArchive(v=>({...v,items:renameConversation(v.items,id,title)}))} onDelete={removeThread}/></div>):<p className="ag-empty">完成對話後會保存在這裡。</p>}</div><ConversationHelp/></dialog>

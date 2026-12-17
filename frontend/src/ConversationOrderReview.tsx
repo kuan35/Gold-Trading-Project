@@ -2,7 +2,7 @@ import {AccountZeroEstimate} from './AccountScenario';
 import {agentSummarySections,matchingAssessment,summaryEvidenceNote,type DraftAssessment} from './agentSummary';
 import {AnswerSection} from './ConversationReply';
 import {useEffect,useRef,useState} from 'react';
-import {api,key} from './api';import type {Draft} from './types';import type {MarketReply} from './LiveAssistant';import {CloseConfirmError,confirmBrokerClose} from './BrokerClosePanel';import {environmentSwitchLocked,submissionLocked} from './conversationState';
+import {api,key} from './api';import {brokerErrorText} from './brokerErrors';import type {Draft} from './types';import type {MarketReply} from './LiveAssistant';import {CloseConfirmError,confirmBrokerClose} from './BrokerClosePanel';import {environmentSwitchLocked,submissionLocked} from './conversationState';
 export type CheckedOrder=Draft&{expires_at_utc:string;analysis_reply:MarketReply;analysis_snapshot_id:string;analysis_as_of_utc:string;plan_id?:string;plan_record_error?:string};
 type Result={status:string;execution_price?:string|null;order_id?:string|null;status_observed_at_utc?:string;error_code?:string|null;message?:string;
  mirror?:{status?:string;reason?:string|null;order_id?:string|null;draft_id?:string|null}};
@@ -54,7 +54,7 @@ export default function ConversationOrderReview({draft,previousDraft,assessment,
   <AccountZeroEstimate value={draft.risk.account_zero}/><details><summary>價格情境與提醒</summary>{draft.risk.scenarios.map((s,i)=><p key={i}>逆向 {s.move}：{s.loss} USD</p>)}{draft.risk.warnings.map((w,i)=><p key={i}>{w}</p>)}</details>
   {previousDraft&&!result&&<section aria-label="委託更新對照"><strong>報價與風險已更新，請核對後確認送出</strong><p>已保留填寫欄位；先前助手解讀仍屬原分析快照。</p><p>參考價 {previousDraft.price} → {draft.price}</p><p>下單後總手數 {previousDraft.risk.after_lot} → {draft.risk.after_lot}</p><p>停損情境損失 {previousDraft.risk.stop_loss_usd??'未設定'} → {draft.risk.stop_loss_usd??'未設定'} USD</p></section>}
   {!result&&<p className="fine">{expired?'欄位已保留，更新最新報價與風險後即可繼續。':'確認時會再次核對最新報價與帳戶。'}</p>}
-  {result&&<p role="status"><strong>{label(result.status)}</strong>{result.execution_price&&` · 成交價 ${result.execution_price}`}</p>}
+  {result&&<p role="status"><strong>{label(result.status)}</strong>{result.execution_price&&` · 成交價 ${result.execution_price}`}{brokerErrorText(result.error_code)&&<><br/>{brokerErrorText(result.error_code)}</>}</p>}
   {result?.mirror&&<p role="status" className="fine">同步：{MIRROR_LABEL[result.mirror.status??'']??result.mirror.status}{result.mirror.reason?`（${result.mirror.reason}）`:''}；DEMO 這張單在 DEMO 的持倉與紀錄查看。</p>}
   {!result&&environment==='live'&&<label className="rq3-mirror"><input type="checkbox" checked={mirror} disabled={busy||externalBusy} onChange={e=>setMirror(e.target.checked)}/>同步下到 DEMO（RQ3 對照：LIVE 被券商接受後，用相同方向、手數、價位在 DEMO 下一張；DEMO 用自己的報價與檢查）</label>}
   {error&&<p role="alert">{error}</p>}

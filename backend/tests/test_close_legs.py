@@ -100,3 +100,22 @@ def test_user_can_cancel_an_active_condition_and_the_monitor_skips_empty_stores(
         legs.cancel(leg['id'], 'demo-B')
     calls = []
     assert LegMonitor(legs, lambda: calls.append(1)).tick() == [] and calls == []
+
+
+def test_live_orders_accept_the_arguments_a_triggered_condition_sends(monkeypatch):
+    # 2026-11-23 LIVE: two fired 到價自動減碼 conditions ended UNKNOWN and never reached the broker,
+    # because LiveBrokerOrders.create_close rejected volume_cents/_from_leg with a TypeError.
+    import inspect
+    from backend.broker_orders import BrokerOrders
+    from backend.live_orders import LiveBrokerOrders
+    base = set(inspect.signature(BrokerOrders.create_close).parameters) - {'self'}
+    live = inspect.signature(LiveBrokerOrders.create_close).parameters
+    assert base <= set(live) or any(p.kind is p.VAR_KEYWORD for p in live.values())
+    seen = {}
+    monkeypatch.setattr(BrokerOrders, 'create_close', lambda self, snapshot, position_id, **kw: seen.update(kw, position_id=position_id) or {'id': 'd1', 'revision': 1})
+    monkeypatch.setattr(BrokerOrders, 'confirm', lambda self, draft_id, revision, key: {'status': 'ACCEPTED', 'key': key})
+    orders = LiveBrokerOrders.__new__(LiveBrokerOrders)
+    monkeypatch.setattr(orders, '_limits', lambda: None)
+    draft_id, receipt = orders.trigger_close({}, 'p-live', 200, 'leg-abc')
+    assert (draft_id, receipt['key']) == ('d1', 'leg-abc')
+    assert seen == dict(volume_cents=200, _from_leg=True, position_id='p-live')

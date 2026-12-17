@@ -82,7 +82,14 @@ class ContextIndex(DualPathIndex):
         retained = evaluated['_passed_rows']
         tick=dict(enabled=self.tick_volume_store is not None)
         volume_rejections=Counter()
-        if self.tick_volume_store is not None:
+        skip=query.get('tick_volume') or {}
+        if self.tick_volume_store is not None and skip.get('status')=='SKIPPED':
+            # LIVE quotes carry another source identity than the native history
+            # references, so ticks are not compared; price-context rules still apply.
+            tick.update(enabled=False,skipped=True,ruleset=RULESET,limit=str(LIMIT),query_status='SKIPPED',
+                query_reason=skip.get('reason'),query_relative=None,
+                basis='LIVE報價源與歷史案例tick參考來源不同，本次未比對tick量；其餘情境條件照常')
+        elif self.tick_volume_store is not None:
             qtick=query.get('tick_volume') or dict(status='UNAVAILABLE',reason='QUERY_VOLUME_UNAVAILABLE')
             tick.update(ruleset=RULESET,limit=str(LIMIT),query_status=qtick.get('status'),query_reason=qtick.get('reason'),
                 query_relative=qtick.get('relative_volume_ratio') if qtick.get('status')=='AVAILABLE' else None,

@@ -15,6 +15,7 @@
 - `GET /api/live/market`：LIVE 行情與帳戶快照；交易連線未啟用時讀獨立唯讀程序。`environment=live`、`source=ctrader_live_xauusd`；`read_only`、`order_connection` 明示可否建立委託。帳戶帶 `account_last4`、`account_leverage`，實際 XAU 保證金仍由券商預估回覆，不能直接用帳戶槓桿代算。
 - `GET /api/live/chart-stream?interval=5m|15m|1h`、`GET /api/live/bars`：LIVE 已收 K 棒與僅供繪圖的形成中棒，兩者皆標 `environment=live`。`GET /api/live/cases?side=BUY|SELL&method=...` 用 LIVE 已收盤面檢索同一歷史參考庫；`GET /api/live/cases/{case_id}` 取成熟案例明細。歷史案例事後盈虧不參與排名。
 - `GET /api/live/activity`：LIVE 券商紀錄加本機 LIVE 委託 journal，與 DEMO 分開。`POST /api/live/ticket-preview` 唯讀試算，包含券商預估保證金與條件式帳戶淨值歸零情境；缺資料回不可用，不以 DEMO 1:200 替代。
+- `GET /api/live/pnl-export`、`GET /api/broker/pnl-export`（2026-11-23）：僅限本機，以券商平倉成交（role=CLOSE）整理已平倉損益。`format=csv`（預設，UTF-8 含 BOM、附合計列，檔名 `gold-desk-{live|demo}-pnl-YYYYMMDD.csv`）或 `format=json`（`summary`、`rows`）。預設從 `GOLD_ACTIVITY_SINCE_UTC` 重新開始時間點起算，`since=ISO時間` 可覆寫；金額為十進位字串，缺損益的列留空且不計入合計；資料來源欄標示 DEMO／LIVE。每列另含平倉前／後餘額、單筆報酬%（淨損益÷平倉前餘額）與累計報酬%（累計淨損益÷起始餘額）；餘額取自券商平倉成交的 `balance_after`，缺值時由目前餘額回推並標示 `balance_source`；summary 另含 `start_balance`、`end_balance`、`total_return_pct`、`account_balance_now`、`account_equity_now`。（2026-11-23 擴充）參數：`date_from`、`date_to`（台灣日期 YYYY-MM-DD，含首尾）、`since`／`until`（含時區 ISO）、`side=BUY|SELL`、`result=WIN|LOSS`；設了 `GOLD_ACTIVITY_SINCE_UTC` 時它是硬下限，任何日期都查不到起始點之前的紀錄（使用者 2026-11-23 決定，不提供包含之前的選項）；`format=xlsx` 輸出三個工作表（交易明細、每日損益、摘要），損益與報酬% 正數綠字、負數紅字，數字可加總；summary 另含 `daily` 每日彙總與 `stats` 績效指標（勝率附「N 筆中 X 筆獲利」、樣本少於 10 筆註明、賺賠比、獲利因子、期望值、平均獲利／虧損、最大單筆、連勝連敗、最大回撤 USD 與 %、每筆夏普比率未年化）。
 - `POST /api/live/assistant/chat`：使用 LIVE 固定盤面、歷史案例與選定模型回答；模型無交易寫入權。LIVE 聊天在前端使用獨立本機保存 key。
 - `POST /api/live/drafts`：只建立 `REVIEW`，新單必有有效停損；要求 `CTRADER_LIVE_TRADING_ENABLED=YES`、交易權限、正數 `GOLD_LIVE_MAX_ORDER_STOP_USD`／`GOLD_LIVE_MAX_GROSS_LOTS`、USD 帳戶、完整持倉與掛單、當前報價和券商預估保證金。回應含本單情境停損、合計手數、預估保證金，不含帳戶全號。
 - `POST /api/live/drafts/{id}/confirm`：由使用者再次按確認，帶 revision 與防重送 key；後端重新核對 LIVE 帳戶、持倉、商品、報價及上限，先持久記錄後只送一次。`GET .../status` 查回報；未知回報禁止盲重送；`POST .../cancel` 只取消未送出的 REVIEW 草稿。
@@ -132,6 +133,7 @@ default_effort）、`model_options`、reason；不回傳帳戶身分或token。
 ## 2026-10-31 本機預設tick活躍度條件
 
 正式CaseStore的context_contract_v1追加tick gate，comparison.ruleset=`context_tick_activity_v2`。comparison.tick_volume有enabled、limit（十進位字串2）、query_status／query_reason／query_relative及retained_rows；原vol_ratio仍指價格波動。完整四軸通過列先按相對tick量差距≤2倍篩選，再去重及取五例，原排序分數不加權。context_passed_rows為量篩前列數，passed_rows為篩後列數，total及結果分布為最終完整去重池。
+2026-12-15：LIVE查詢（`/api/live/cases`、`/api/live/assistant/chat`）因歷史tick參考來自DEMO報價源，不做tick比對：comparison.tick_volume為`enabled=false`、`skipped=true`、query_status=`SKIPPED`、query_reason=`LIVE_SOURCE_DIFFERS`，ruleset=`context_price_v1`；其餘情境條件照常，case_comparison.tick_volume同樣帶`skipped`並加fact `history.tick_volume_skipped`。DEMO不變。
 
 每例tick_comparison={passed,reason,multiplier,query_relative,case_relative,limit}的比值皆十進位字串，不含來源指紋。case_comparison新增tick_volume、每例tick_activity與第五個metrics.key=tick_ratio。query／歷史來源或連續21棒不足時不靜默退回舊結果，明示不可比較原因。來源hash只留worker IPC及內部query_snapshot，不出公開snapshot、API或LLM。新快照hash納入ruleset。研究直接ContextIndex無store保留不含量能基準；公開Pages未改。
 
@@ -500,3 +502,5 @@ Results retain the standard case response, add `retrieval_method`, `hour_path_ra
 - `POST /api/broker/drafts/{id}/confirm` 與 `/api/live/drafts/{id}/confirm` 的 body 新增可選 `prior_side`（BUY／SELL／WAIT／UNDECIDED）、`prior_note`（≤500）、`prior_set_at_utc`：使用者問 AI 前的判斷，只寫入 RQ3 實驗紀錄。
 - LIVE confirm 新增 `mirror_demo:boolean`。LIVE 回報 ACCEPTED／PARTIALLY_FILLED／FILLED 後，後端以同一草稿的方向、手數、單型、限價、停損停利建立並確認 DEMO 草稿（DEMO 自己的報價、帳戶、檢查與 journal）；回應多一個 `mirror:{status,order_id?,error_code?,reason?,draft_id}`，status 可為 ACCEPTED／FILLED／REJECTED／UNKNOWN／FAILED（DEMO 未送出，附原因）／SKIPPED（LIVE 未被接受）。同一張 LIVE 草稿重複確認時回傳先前的同步結果，不會再下第二張 DEMO。
 - 確認開倉單後寫入 `private/rq3_{demo,live}.sqlite3`（草稿、程式當時 trade_advice 的方向與停損停利、是否依程式建議、問 AI 前判斷、同步對應、券商回報）；status 查詢會補上 order_id／position_id。報表 `python -m scripts.rq3_report`（見 `docs/rq3_experiment_protocol_20261113.md`）讀這兩個檔、券商成交明細與 `history_native` 5 分 K，產出投影片 RQ3 表格。
+
+2026-12-17：新增 `POST /api/assistant/general-chat`（本機限定，body 同 gold-chat：message、llm_enabled、provider／model／effort、conversation_id、conversation），回 `analysis_mode=general_chat`、`market_status=INFORMATION`、`source=gold_general_chat`，不含行情、帳戶或案例。history.aggregate 不再提供 `pool_mean_return`／`pool_return_state`（平均價格報酬不顯示也不供模型引用）；`performance.mean_price_return_pct` 欄位保留但前端不顯示。

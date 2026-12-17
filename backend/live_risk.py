@@ -1,7 +1,7 @@
 """Fail-closed, decimal LIVE entry limits. This module never sends an order."""
 
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_DOWN
 
 from .engine import DomainError
 
@@ -77,7 +77,10 @@ def check_live_open(snapshot: dict, draft: dict, limits: LiveLimits, expected_ma
     if not equity.is_finite() or equity <= 0:
         raise DomainError('LIVE 帳戶淨值不足', 409)
     if stop_loss > limits.max_order_stop_loss_usd:
-        raise DomainError('LIVE 單筆停損情境損失超過本機上限', 409)
+        cap = limits.max_order_stop_loss_usd
+        reach = (cap * 100 / volume_cents).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+        raise DomainError(f'LIVE 單筆停損情境損失 {stop_loss:.2f} USD 超過本機上限 {cap:f} USD：'
+                          f'{lot.normalize():f} 手的停損最多只能離進場價 {reach:f}，請把停損拉近或減少手數。', 409)
     try:
         if expected_margin is None or expected_margin.get('status') != 'AVAILABLE' or expected_margin.get('currency') != 'USD':
             raise ValueError()
@@ -88,5 +91,24 @@ def check_live_open(snapshot: dict, draft: dict, limits: LiveLimits, expected_ma
         raise DomainError('LIVE 券商預估保證金尚未就緒', 503) from exc
     if equity < margin:
         raise DomainError('LIVE 帳戶淨值低於券商預估保證金', 409)
-    return {'stop_loss_usd': f'{stop_loss:.2f}', 'gross_after_lot': f'{gross_after:.2f}',
-            'broker_margin_usd': f'{margin:.2f}', 'equity_usd': format(equity, 'f')}
+    free = None
+    side = 'BUY' if direction == 1 else 'SELL'
+    # cTrader rejects NOT_ENOUGH_MONEY when equity minus the margin already held cannot
+    # cover the new order (seen 2026-11-24). An opposite-side order may not add margin
+    # under hedged-margin modes, so only same-side or flat accounts use free margin.
+    if all(row.get('side') == side for row in positions):
+        try:
+            used = sum((Decimal(str(row['used_margin'])) for row in positions), Decimal(0))
+            if not used.is_finite() or used < 0:
+                raise ValueError()
+        except (KeyError, InvalidOperation, TypeError, ValueError) as exc:
+            raise DomainError('LIVE 持倉已用保證金資料不足，暫不新增同向委託', 503) from exc
+        free = equity - used
+        if free < margin:
+            raise DomainError(f'LIVE 可用保證金不足：淨值 {equity:.2f} 扣掉持倉已用 {used:.2f} 後剩 {free:.2f} USD，'
+                              f'這筆需要 {margin:.2f} USD，送出會被券商拒絕。請減少手數或先平掉部分持倉。', 409)
+    result = {'stop_loss_usd': f'{stop_loss:.2f}', 'gross_after_lot': f'{gross_after:.2f}',
+              'broker_margin_usd': f'{margin:.2f}', 'equity_usd': format(equity, 'f')}
+    if free is not None:
+        result['free_margin_usd'] = f'{free:.2f}'
+    return result
